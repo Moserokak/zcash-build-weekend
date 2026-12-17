@@ -14,7 +14,7 @@ A campus message board where every post chooses **how its author is identified**
 Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam is limited with rate limits, a honeypot field, community reports, and a moderator delete.
 
 ## 1. Team
-- Name: <Full name> (GitHub: Moserokak)
+- Name: Moserokak (GitHub: Moserokak)
 - Role: Everything: idea, backend, frontend, Zcash integration, demo
 
 ## 2. Project Description

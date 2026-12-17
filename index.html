@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zcash Build Weekend Starter</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Zcash Build Weekend Starter</h1>
+  <p class="muted">Payment links (ZIP-321) · document timestamping · commit-reveal. Pure HTML/JS, no build step.</p>
+  <nav>
+    <button class="tab active" data-tab="pay">I / VI · Payment link</button>
+    <button class="tab" data-tab="doc">III · Timestamp a file</button>
+    <button class="tab" data-tab="game">V · Commit-reveal</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ PAYMENT LINK ============ -->
+  <section id="pay" class="panel active">
+    <div class="grid">
+      <div>
+        <label>Receiving address (use a testnet <code>utest1…</code> / <code>ztestsapling1…</code>)
+          <input id="pay-addr" placeholder="utest1...">
+        </label>
+        <div id="pay-addr-info" class="hint"></div>
+
+        <div class="row">
+          <label>Amount
+            <input id="pay-amount" type="number" min="0" step="any" value="1500">
+          </label>
+          <label>Currency
+            <select id="pay-cur"><option>KZT</option><option>USD</option><option>ZEC</option></select>
+          </label>
+        </div>
+        <div class="row">
+          <label>ZEC price in KZT <input id="price-kzt" type="number" step="any"></label>
+          <label>ZEC price in USD <input id="price-usd" type="number" step="any"></label>
+        </div>
+        <button id="price-fetch" class="secondary">Fetch live price</button>
+        <span id="price-info" class="hint"></span>
+
+        <label>Memo (shielded only, ≤ 512 bytes)
+          <input id="pay-memo" placeholder="Order #42: Cappuccino">
+        </label>
+        <div id="memo-count" class="hint"></div>
+        <label>Message (shown by wallet) <input id="pay-msg" placeholder="Thank you!"></label>
+
+        <button id="pay-build">Generate payment request</button>
+        <div id="pay-error" class="error"></div>
+      </div>
+      <div class="out">
+        <div id="pay-zec" class="big"></div>
+        <div id="pay-qr" class="qr"></div>
+        <textarea id="pay-uri" readonly rows="4" placeholder="zcash:..."></textarea>
+        <div class="row">
+          <button id="pay-copy" class="secondary">Copy URI</button>
+          <a id="pay-open" class="button secondary" href="#">Open in wallet</a>
+        </div>
+        <details>
+          <summary>Parse / validate an existing URI</summary>
+          <textarea id="parse-in" rows="3" placeholder="paste zcash:... URI"></textarea>
+          <button id="parse-btn" class="secondary">Parse</button>
+          <pre id="parse-out"></pre>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TIMESTAMP ============ -->
+  <section id="doc" class="panel">
+    <div class="grid">
+      <div>
+        <p>1. Choose a file. Only its SHA-256 hash is used; the file never leaves your computer.</p>
+        <input id="doc-file" type="file">
+        <div id="doc-hash" class="mono"></div>
+        <p>2. Record the hash on-chain: send a tiny shielded payment to your <em>own</em> address with this memo.</p>
+        <label>Your shielded address <input id="doc-addr" placeholder="utest1..."></label>
+        <button id="doc-build">Create record request</button>
+        <div id="doc-error" class="error"></div>
+        <div id="doc-qr" class="qr"></div>
+        <textarea id="doc-uri" readonly rows="3"></textarea>
+        <p class="hint">After sending, paste the transaction ID below to build a receipt. The memo is encrypted:
+          anyone verifying needs the txid plus a viewing key (or you disclose the memo), which is selective disclosure.</p>
+        <label>Transaction ID <input id="doc-txid" placeholder="txid"></label>
+        <button id="doc-receipt" class="secondary">Download receipt (JSON)</button>
+      </div>
+      <div>
+        <p>Verify: choose a file and paste the expected hash from a receipt.</p>
+        <input id="ver-file" type="file">
+        <label>Expected SHA-256 <input id="ver-hash" class="mono"></label>
+        <button id="ver-btn" class="secondary">Verify</button>
+        <div id="ver-out" class="big"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COMMIT-REVEAL ============ -->
+  <section id="game" class="panel">
+    <p>Rock-paper-scissors with commit-reveal. Each player commits <code>SHA-256(salt:move)</code>, which can be
+      recorded as a memo, then reveals. Changing the move after committing is detected.</p>
+    <div class="grid">
+      <div class="player" data-p="A">
+        <h3>Player A</h3>
+        <select class="move"><option>rock</option><option>paper</option><option>scissors</option></select>
+        <button class="commit">Commit</button>
+        <div class="mono c"></div>
+        <label>Reveal move (try cheating!)
+          <select class="reveal"><option>rock</option><option>paper</option><option>scissors</option></select>
+        </label>
+      </div>
+      <div class="player" data-p="B">
+        <h3>Player B</h3>
+        <select class="move"><option>rock</option><option>paper</option><option>scissors</option></select>
+        <button class="commit">Commit</button>
+        <div class="mono c"></div>
+        <label>Reveal move (try cheating!)
+          <select class="reveal"><option>rock</option><option>paper</option><option>scissors</option></select>
+        </label>
+      </div>
+    </div>
+    <button id="game-reveal">Reveal &amp; verify</button>
+    <div id="game-out" class="big"></div>
+  </section>
+</main>
+
+<footer class="muted">Testnet first. Get TAZ at fauzec.com. Never put seed phrases or keys in this page or your repo.</footer>
+
+<!-- QR library (MIT, kazuhikoarase/qrcode-generator). Pinned version. -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="zcash-utils.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

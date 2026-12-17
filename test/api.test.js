@@ -1,0 +1,210 @@
+// End-to-end API tests, including the full "Sign in with ZcashMe" OIDC+PKCE flow
+// against a local mock provider (so no real payment is needed to test).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { createApp, loadConfig } from '../server.js';
+import { ZcashUtils as Z } from '../src/validate.js';
+
+const UA = Z.bech32Encode('u', Array.from({ length: 140 }, (_, i) => (i * 11 + 1) % 32), 'bech32m');
+
+// ---------- mock ZcashMe (OIDC provider)
+let mock, mockUrl;
+const issued = new Map(); // code -> {challenge, redirect_uri}
+function startMock() {
+  mock = createServer(async (req, res) => {
+    const u = new URL(req.url, mockUrl);
+    const json = (s, b) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)); };
+    if (u.pathname === '/.well-known/openid-configuration') return json(200, {
+      issuer: mockUrl, authorization_endpoint: mockUrl + '/auth', token_endpoint: mockUrl + '/token', userinfo_endpoint: mockUrl + '/me',
+    });
+    if (u.pathname === '/auth') { // pretend the user paid & typed the code: redirect back with a code
+      assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
+      assert.equal(u.searchParams.get('client_id'), 'test-client');
+      const code = 'code-' + Math.random().toString(36).slice(2);
+      issued.set(code, { challenge: u.searchParams.get('code_challenge'), redirect_uri: u.searchParams.get('redirect_uri') });
+      const back = new URL(u.searchParams.get('redirect_uri'));
+      back.search = new URLSearchParams({ code, state: u.searchParams.get('state'), iss: mockUrl });
+      res.writeHead(302, { location: back.toString() }); return res.end();
+    }
+    if (u.pathname === '/token' && req.method === 'POST') {
+      let body = ''; for await (const c of req) body += c;
+      const p = new URLSearchParams(body);
+      const rec = issued.get(p.get('code'));
+      issued.delete(p.get('code'));
+      const ok = rec && rec.redirect_uri === p.get('redirect_uri') &&
+        createHash('sha256').update(p.get('code_verifier') || '').digest('base64url') === rec.challenge;
+      return ok ? json(200, { access_token: 'at-1', token_type: 'Bearer' }) : json(400, { error: 'invalid_grant' });
+    }
+    if (u.pathname === '/me') {
+      if (req.headers.authorization !== 'Bearer at-1') return json(401, { error: 'invalid_token' });
+      return json(200, { sub: UA, zcash_unified_address: UA, name: 'Aigerim', preferred_username: 'aigerim', picture: 'https://example.com/a.png' });
+    }
+    json(404, {});
+  });
+  return new Promise((r) => mock.listen(0, '127.0.0.1', () => { mockUrl = `http://127.0.0.1:${mock.address().port}`; r(); }));
+}
+
+// ---------- app under test
+let app, base;
+before(async () => {
+  await startMock();
+  const port = 0;
+  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2' });
+  app = createApp(cfg);
+  await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
+  base = `http://127.0.0.1:${app.server.address().port}`;
+  // redirect URI must point at the real port
+  cfg.baseUrl = base;
+  app.close(); // recreate with the right baseUrl
+  app = createApp({ ...cfg, baseUrl: base });
+  await new Promise((r) => app.server.listen(Number(new URL(base).port), '127.0.0.1', r));
+});
+after(async () => { await app.close(); await new Promise((r) => mock.close(r)); });
+
+// Tiny cookie-keeping client
+function client() {
+  let cookie = '';
+  return async function req(path, { method = 'GET', body, headers = {}, follow = false } = {}) {
+    const res = await fetch(base + path, {
+      method, redirect: 'manual',
+      headers: { ...(cookie && { cookie }), ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const sc = res.headers.get('set-cookie');
+    if (sc) cookie = sc.split(';')[0];
+    const loc = res.headers.get('location');
+    if (follow && loc && res.status === 302) {
+      if (loc.startsWith(mockUrl)) { // let the "provider" redirect us back
+        const r2 = await fetch(loc, { redirect: 'manual' });
+        return req(new URL(r2.headers.get('location')).pathname + new URL(r2.headers.get('location')).search, { follow: false });
+      }
+    }
+    const text = await res.text();
+    let json; try { json = JSON.parse(text); } catch { json = null; }
+    return { status: res.status, json, location: loc, headers: res.headers };
+  };
+}
+
+test('anonymous post stores no author data', async () => {
+  const c = client();
+  const r = await c('/api/posts', { method: 'POST', body: { body: 'Library wifi is down again', identity: 'anonymous' } });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.post.identity, 'anonymous');
+  assert.equal(r.json.post.displayName, null);
+  assert.equal(r.json.post.tipAddress, null);
+  const row = app.db.getPost(r.json.post.id);
+  assert.equal(row.display_name, null);
+  assert.equal(row.author_address, null);
+});
+
+test('pseudonym post with shielded tip address is marked unverified', async () => {
+  const c = client();
+  const r = await c('/api/posts', { method: 'POST', body: { body: 'Selling textbooks', identity: 'pseudonym', pseudonym: 'night_owl', tipAddress: UA } });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.post.displayName, 'night_owl');
+  assert.equal(r.json.post.tipAddress, UA);
+  assert.equal(r.json.post.tipAddressVerified, false);
+});
+
+test('verified posting requires sign-in', async () => {
+  const r = await client()('/api/posts', { method: 'POST', body: { body: 'hi', identity: 'zcashme' } });
+  assert.equal(r.status, 401);
+});
+
+test('full Sign in with ZcashMe flow (OIDC + PKCE) then verified post', async () => {
+  const c = client();
+  const start = await c('/auth/login');
+  assert.equal(start.status, 302);
+  const authUrl = new URL(start.location);
+  assert.equal(authUrl.origin, mockUrl);
+  assert.equal(authUrl.searchParams.get('scope'), 'openid profile');
+
+  // Browser goes to provider, provider redirects back to /callback
+  const r2 = await fetch(start.location, { redirect: 'manual' });
+  const cb = new URL(r2.headers.get('location'));
+  const done = await c(cb.pathname + cb.search);
+  assert.equal(done.status, 302);
+  assert.equal(done.location, '/?signedin=1');
+
+  const me = await c('/api/me');
+  assert.equal(me.json.user.username, 'aigerim');
+  assert.equal(me.json.user.address, UA);
+  assert.equal(me.json.user.demo, false);
+
+  const post = await c('/api/posts', { method: 'POST', body: { body: 'Club meeting at 6pm', identity: 'zcashme' } });
+  assert.equal(post.status, 201);
+  assert.equal(post.json.post.identity, 'zcashme');
+  assert.equal(post.json.post.username, 'aigerim');
+  assert.equal(post.json.post.tipAddress, UA);
+  assert.equal(post.json.post.tipAddressVerified, true);
+
+  // Same user can still post anonymously: nothing links it.
+  const anon = await c('/api/posts', { method: 'POST', body: { body: 'secret feedback', identity: 'anonymous' } });
+  assert.equal(app.db.getPost(anon.json.post.id).author_address, null);
+
+  // Logout
+  await c('/auth/logout', { method: 'POST', body: {} });
+  assert.equal((await c('/api/me')).json.user, null);
+});
+
+test('callback with forged state is rejected', async () => {
+  const c = client();
+  await c('/auth/login');
+  const r = await c('/callback?code=x&state=forged');
+  assert.equal(r.status, 302);
+  assert.match(decodeURIComponent(r.location), /Invalid sign-in state/);
+  assert.equal((await c('/api/me')).json.user, null);
+});
+
+test('callback without a pending login is rejected', async () => {
+  const r = await client()('/callback?code=x&state=y');
+  assert.match(decodeURIComponent(r.location), /expired/);
+});
+
+test('demo login produces DEMO posts, never "verified"', async () => {
+  const c = client();
+  await c('/auth/demo');
+  const r = await c('/api/posts', { method: 'POST', body: { body: 'testing', identity: 'zcashme' } });
+  assert.equal(r.json.post.identity, 'demo');
+});
+
+test('cross-origin POST is blocked (CSRF)', async () => {
+  const r = await client()('/api/posts', { method: 'POST', body: { body: 'x', identity: 'anonymous' }, headers: { origin: 'https://evil.example' } });
+  assert.equal(r.status, 403);
+});
+
+test('non-JSON POST is rejected', async () => {
+  const res = await fetch(base + '/api/posts', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'body=x' });
+  assert.equal(res.status, 415);
+});
+
+test('honeypot catches bots', async () => {
+  const r = await client()('/api/posts', { method: 'POST', body: { body: 'buy now', identity: 'anonymous', website: 'spam.com' } });
+  assert.equal(r.status, 400);
+});
+
+test('reports hide a post after threshold, one per session', async () => {
+  const p = (await client()('/api/posts', { method: 'POST', body: { body: 'spam spam', identity: 'anonymous' } })).json.post;
+  const a = client(), b = client();
+  assert.equal((await a(`/api/posts/${p.id}/report`, { method: 'POST', body: {} })).json.reports, 1);
+  assert.equal((await a(`/api/posts/${p.id}/report`, { method: 'POST', body: {} })).json.added, false);
+  assert.equal((await b(`/api/posts/${p.id}/report`, { method: 'POST', body: {} })).json.hidden, true);
+  const list = (await a('/api/posts')).json.posts;
+  assert.ok(!list.some((x) => x.id === p.id));
+});
+
+test('admin delete needs the token', async () => {
+  const p = (await client()('/api/posts', { method: 'POST', body: { body: 'bad', identity: 'anonymous' } })).json.post;
+  assert.equal((await client()(`/api/posts/${p.id}`, { method: 'DELETE' })).status, 401);
+  assert.equal((await client()(`/api/posts/${p.id}`, { method: 'DELETE', headers: { authorization: 'Bearer wrong-secret!' } })).status, 401);
+  assert.equal((await client()(`/api/posts/${p.id}`, { method: 'DELETE', headers: { authorization: 'Bearer admin-secret' } })).status, 200);
+});
+
+test('static files cannot escape public/', async () => {
+  const res = await fetch(base + '/..%2fserver.js');
+  assert.equal(res.status, 403);
+  const ok = await fetch(base + '/');
+  assert.match(ok.headers.get('content-security-policy'), /default-src 'self'/);
+});

@@ -1,0 +1,16 @@
+{
+  "name": "campus-board",
+  "version": "0.1.0",
+  "description": "Campus message board where students choose how they identify: anonymous, pseudonym, or verified Zcash (Sign in with ZcashMe). ZEC tips via ZIP-321.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT"
+}

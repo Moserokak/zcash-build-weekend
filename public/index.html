@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Board · say it your way</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <div>
+      <h1>Campus Board</h1>
+      <p class="muted">Say it your way: anonymous, under a pseudonym, or verified with Zcash.</p>
+    </div>
+    <div id="account" class="account"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="flash" class="flash" hidden></div>
+
+  <!-- ============ COMPOSE ============ -->
+  <section class="card compose" aria-labelledby="compose-title">
+    <h2 id="compose-title" class="sr-only">New post</h2>
+    <textarea id="body" rows="4" maxlength="1000" placeholder="What's happening on campus?"></textarea>
+    <div class="counter muted"><span id="count">0</span> / 1000</div>
+
+    <fieldset class="identities">
+      <legend>Post as</legend>
+      <label class="identity">
+        <input type="radio" name="identity" value="anonymous" checked>
+        <span class="icon">🕶</span><b>Anonymous</b>
+        <small>No name. Nothing about you is stored with the post.</small>
+      </label>
+      <label class="identity">
+        <input type="radio" name="identity" value="pseudonym">
+        <span class="icon">🎭</span><b>Pseudonym</b>
+        <small>Any nickname. Not linked to your wallet.</small>
+      </label>
+      <label class="identity">
+        <input type="radio" name="identity" value="zcashme">
+        <span class="icon">✅</span><b>Verified Zcash</b>
+        <small>Proven wallet owner via ZcashMe. Readers can tip you.</small>
+      </label>
+    </fieldset>
+
+    <div id="pseudonym-fields" class="extra" hidden>
+      <label>Pseudonym <input id="pseudonym" maxlength="32" placeholder="e.g. night_owl"></label>
+      <label>Tip address (optional, shielded <code>u1…</code> / <code>zs1…</code>)
+        <input id="tip-address" placeholder="u1...">
+      </label>
+      <small class="muted">The tip address is shown as <b>unverified</b>: anyone can paste any address.</small>
+    </div>
+
+    <div id="verified-fields" class="extra" hidden></div>
+
+    <!-- Honeypot: humans never see or fill this. -->
+    <input id="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <div class="row">
+      <div id="privacy-note" class="muted small"></div>
+      <button id="publish">Publish</button>
+    </div>
+    <div id="compose-error" class="error" role="alert"></div>
+  </section>
+
+  <!-- ============ FEED ============ -->
+  <section aria-labelledby="feed-title">
+    <div class="row feed-head">
+      <h2 id="feed-title">Latest posts</h2>
+      <button id="refresh" class="ghost">Refresh</button>
+    </div>
+    <ol id="feed" class="feed"></ol>
+    <p id="empty" class="muted" hidden>No posts yet. Be the first!</p>
+  </section>
+</main>
+
+<!-- ============ TIP DIALOG ============ -->
+<dialog id="tip-dialog">
+  <form method="dialog" class="tip">
+    <h3>Tip <span id="tip-name"></span> in ZEC</h3>
+    <p id="tip-warning" class="warning" hidden>⚠ This address was typed by the author and is <b>not verified</b>.</p>
+    <label>Amount (ZEC) <input id="tip-amount" type="number" min="0.0001" step="0.0001" value="0.01"></label>
+    <div id="tip-qr" class="qr"></div>
+    <textarea id="tip-uri" readonly rows="3"></textarea>
+    <p class="muted small">Scan with a Zcash wallet (Zashi/Zodl, Zingo, Zkool…). The payment and memo are shielded: only the author can see who paid or what the memo says. This site never touches your funds.</p>
+    <div class="row">
+      <a id="tip-open" class="button" href="#">Open in wallet</a>
+      <button value="close" class="ghost">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<template id="post-tpl">
+  <li class="post card">
+    <div class="post-head">
+      <img class="avatar" alt="" hidden>
+      <span class="badge"></span>
+      <span class="author"></span>
+      <time class="muted small"></time>
+    </div>
+    <p class="post-body"></p>
+    <div class="post-actions">
+      <button class="tip-btn ghost" hidden>💛 Tip</button>
+      <button class="report-btn ghost">⚑ Report</button>
+    </div>
+  </li>
+</template>
+
+<footer class="wrap muted small">
+  Built for Zcash Build Weekend 2026 · Category II · <a href="tests.html">zcash-utils tests</a>
+</footer>
+
+<!-- QR library (MIT, kazuhikoarase/qrcode-generator), pinned version. -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="zcash-utils.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

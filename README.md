@@ -1,76 +1,99 @@
-<!--
-  Official Build Weekend README template (buildz.cash FAQ), with hints.
-  Copy into README.md at the repo root, replace every <...> and delete these comments.
-  If a section does not apply, write "Not applicable" and explain why.
-  Never include passwords, private keys, seed phrases, API secrets or personal contacts.
--->
+# Campus Board
 
-# <Project Name>
+> **Category:** II · Identity, Access & Communication
+> **Network:** ZcashMe sign-in on mainnet; tips work with any shielded address (mainnet or testnet)
 
-> Category: <Payments, Finance & Commerce | Identity, Access & Communication | Records & Verification | Governance & Coordination | Games & Entertainment | Developer Tools & Infrastructure>
-> Network: <Zcash testnet (TAZ) | mainnet>
+A campus message board where every post chooses **how its author is identified**:
+
+| Level | What readers see | What the server stores |
+| --- | --- | --- |
+| 🕶 **Anonymous** | Only the text | Text + time. No IP, no account, even if you are signed in |
+| 🎭 **Pseudonym** | A nickname (+ optional *unverified* tip address) | Text, time, nickname, tip address |
+| ✅ **Verified Zcash** | ZcashMe name, avatar and a verified unified address | Same, from ZcashMe's verified claims |
+
+Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam is limited with rate limits, a honeypot field, community reports, and a moderator delete.
 
 ## 1. Team
-- Name: <Full name>
-- Role: <e.g. Frontend, Zcash integration, demo video>
-
-<!-- Repeat for each member (max 4). -->
+- Name: <Full name> (GitHub: Moserokak)
+- Role: Everything: idea, backend, frontend, Zcash integration, demo
 
 ## 2. Project Description
-- What problem does your project solve?
-  <One or two sentences. A concrete situation, e.g. "A campus café in Almaty can't accept ZEC because prices are in KZT.">
-- Who is it for?
-  <Specific user.>
-- How does it work?
-  1. <User step 1>
-  2. <User step 2>
-  3. <Result>
+- **What problem does your project solve?**
+  Students want to speak up about campus life (bad wifi, unfair grading, club news, selling books), but they have to choose between *fully anonymous* boards full of spam and impersonation, or *real-name* platforms where saying something unpopular is risky. There is no middle ground where **you decide per post** how much to reveal, and where a "verified" badge actually means something.
+- **Who is it for?**
+  University students and student clubs (first target: Kazakhstan campuses).
+- **How does it work?**
+  1. Write a post and pick an identity level for *this* post.
+  2. For "Verified Zcash", sign in with ZcashMe: you send a tiny shielded payment and receive a one-time code in an encrypted memo. That proves you control a Zcash wallet, with no email and no password.
+  3. Readers see a badge that can't be faked (pseudonyms like "Verified Bob", "✓ Admin" are rejected) and can tip verified authors in ZEC.
 
-**Built before the event:** <what existed before Dec 19, or "Nothing, started at the event">
-**Reused code / libraries:** <list with licenses>
-**AI assistance:** <which parts were AI-generated or AI-assisted, and how they were reviewed>
+**Built before the event:** Everything in this repository was prepared on Dec 16–18, 2026, before Build Weekend (allowed by the rules). The commit history shows exactly what was added when; work done during the event is in later commits.
+**Reused code / libraries:** `qrcode-generator` 1.4.4 (MIT, loaded from jsDelivr) for QR codes. No npm dependencies: Node's built-in `http`, `crypto` and `sqlite` modules.
+**AI assistance:** The code was written with the help of Claude (Anthropic) and reviewed, run and tested by me. `public/zcash-utils.js`, the server, the UI and the tests were AI-assisted.
 
 ## 3. Zcash Integration
-- How does your project use or contribute to Zcash?
-  <e.g. Generates ZIP-321 payment URIs with shielded memos; detects payment with a viewing key.>
-- Which Zcash tools, libraries or protocols does it use?
-  <ZIP-321, Unified/Sapling addresses, memos, viewing keys, zingo-cli, lightwalletd, ...>
-- What information remains private, if applicable?
-  <e.g. Amount, sender and memo are shielded on-chain.>
-- Who can access this information, if applicable?
-  <e.g. Only the café owner (viewing key holder). Our server stores order IDs and prices.>
+- **How does your project use or contribute to Zcash?**
+  - **Sign in with ZcashMe** (`src/oidc.js`): OpenID Connect authorization-code flow with PKCE against `auth.zcash.me`. ZcashMe implements the Applied Zcash *Log in with Zcash* pattern: a shielded login payment, then a one-time code returned in an encrypted memo. We receive the **verified unified address** as the `sub` claim.
+  - **ZEC tips** (`public/zcash-utils.js`): ZIP-321 payment URIs with base64url memos (`Tip for Campus Board post #N`) and QR codes.
+  - **Address validation**: bech32/bech32m checksum validation of Sapling and Unified addresses (mainnet + testnet), base58check for transparent. Tip addresses must be **shielded**.
+- **Which Zcash tools, libraries or protocols does it use?**
+  ZcashMe OIDC provider (`auth.zcash.me`), ZIP-321, ZIP-316 Unified Addresses, Sapling addresses, shielded memos.
+- **What information remains private?**
+  - Tip payments: amount, sender and memo are shielded on-chain. Only the author's wallet sees them. This site never sees or handles funds.
+  - Anonymous posts: nothing links them to an author, IP, or account, even when the author is signed in.
+  - Rate-limit keys are `HMAC(secret, IP + day)`, kept in memory only, never written to disk. Reports store `HMAC(secret, session)`.
+- **Who can access this information?**
+  - Everyone: post text; for verified posts also the ZcashMe name/avatar and unified address (so readers can tip). **All verified posts by one user are linkable**, as the UI warns.
+  - The server operator: everything stored in `data/board.db` (see table above). The operator cannot see tip payments.
+  - ZcashMe: knows which address signed in and when (see *Trust assumptions*).
 
-**Trust assumptions:** <Which rules the Zcash network enforces vs. which rules users must trust our app/server for.>
+**Trust assumptions:**
+- *Enforced by Zcash:* privacy of tips; that only the holder of the address's viewing key can read the login code.
+- *Trusted to ZcashMe:* that it ran the payment + code check correctly before returning a `sub`. We fetch claims server-to-server from its `userinfo` endpoint with a token we obtained via PKCE, so the browser can't forge them.
+- *Trusted to this app's operator:* honest storage, moderation, and not logging IPs at the reverse-proxy level.
+- *Known limits:* one wallet can create many unified addresses → one person can have many verified accounts (Sybil). A holder of a user's incoming viewing key could also log in as them (see Applied Zcash *Log in with Zcash*, Limits).
 
 ## 4. Installation
-- Prerequisites: <e.g. A modern browser; a testnet wallet (Zingo / Zkool); TAZ from https://fauzec.com>
-- Dependencies: <list>
-- Installation steps:
+- **Prerequisites:** Node.js **22.13 or newer** (uses the built-in `node:sqlite`). A Zcash wallet to test tips (Zashi/Zodl, Zingo, Zkool…).
+- **Dependencies:** none (`npm install` is not needed).
+- **Installation steps:**
   ```
-  git clone <repo-url>
-  cd <repo>
+  git clone https://github.com/Moserokak/zcash-build-weekend.git
+  cd zcash-build-weekend
+  cp .env.example .env
   ```
 
 ## 5. Running the Project
-- Configuration requirements: <copy `.env.example` to `.env` and fill in ... | none>
-- Commands to run the project:
+- **Configuration requirements** (`.env`):
+  - `ZCASHME_CLIENT_ID`: client ID registered with ZcashMe for redirect URI `http://localhost:3000/callback`. Without it, the "Sign in with ZcashMe" button is disabled.
+  - `DEMO_LOGIN=1`: enables a **demo account** so judges can try the verified flow without a ZcashMe client. Demo posts are always labelled **"DEMO (not verified)"**, never with the verified badge.
+  - `ADMIN_TOKEN`: moderator token for deleting posts.
+- **Commands to run the project:**
   ```
-  <command, or "open index.html in a browser">
+  npm start
   ```
+  Open http://localhost:3000
 
 ## 6. Testing
-- Steps to test the project:
-  1. <Step>
-  2. <Step>
-- Expected results:
-  <What the judge should see, including a sample testnet txid if useful.>
-- Automated tests: <how to run them, e.g. "open tests.html": all checks green>
+- **Automated tests** (20 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe):
+  ```
+  npm test
+  ```
+  Address / ZIP-321 tests in the browser: http://localhost:3000/tests.html (20 tests, includes the official ZIP-321 example).
+- **Manual test steps:**
+  1. Post anonymously → the post shows only "🕶 Anonymous".
+  2. Choose Pseudonym, try `Admin` or `Verified Bob` → rejected. Use `night_owl` with a shielded tip address → post shows "💛 Tip"; the tip dialog warns the address is unverified.
+  3. Open a tip dialog → scan the QR with a Zcash wallet → the wallet shows the address, amount and memo `Tip for Campus Board post #N`.
+  4. With `DEMO_LOGIN=1`: "Use demo account" → post as Verified → badge shows **DEMO (not verified)**.
+  5. With `ZCASHME_CLIENT_ID`: "Sign in with ZcashMe" → pay 0.002 ZEC → enter code → post shows **✅ Verified Zcash** with your ZcashMe name.
+  6. Report a post from 3 different browsers → it disappears.
+- **Expected results:** as described in each step; `npm test` prints `pass 20, fail 0`.
 
 ## 7. Project Limitations
-- Incomplete features: <...>
-- Known issues: <...>
-- Security notes: <experimental / unaudited parts, testnet only, etc.>
+- **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts, no replies yet. UI is English only (Kazakh/Russian planned).
+- **Known issues:** sessions are in memory, so restarting the server signs everyone out. Rate limiting is per IP, so users behind one NAT (campus wifi) share a limit.
+- **Security notes:** prototype, not audited. Never enable `DEMO_LOGIN` in production. Put it behind HTTPS (`BASE_URL=https://…` enables `Secure` cookies).
 
 ## 8. Demo
 - Link to your video presentation: <Telegram post link>
-- Link to your application (if available): <URL or "Not applicable: runs locally">
+- Link to your application (if available): Not applicable: runs locally (`npm start`).

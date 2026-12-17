@@ -1,0 +1,254 @@
+// Campus Board: a message board where each post chooses its identity level:
+//   anonymous · pseudonym · verified Zcash (Sign in with ZcashMe)  — plus ZEC tips (ZIP-321).
+// Zero npm dependencies: node:http + node:sqlite.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+
+import { openDb } from './src/db.js';
+import { createOidcClient } from './src/oidc.js';
+import { createSessionStore } from './src/sessions.js';
+import { createRateLimiter } from './src/ratelimit.js';
+import { cleanBody, cleanPseudonym, cleanTipAddress, cleanPictureUrl, ZcashUtils } from './src/validate.js';
+
+const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const PUBLIC_DIR = join(ROOT, 'public');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+
+export function loadConfig(env = process.env) {
+  const port = Number(env.PORT || 3000);
+  const baseUrl = (env.BASE_URL || `http://localhost:${port}`).replace(/\/$/, '');
+  return {
+    port,
+    baseUrl,
+    dbPath: env.DB_PATH || join(ROOT, 'data', 'board.db'),
+    issuer: env.ZCASHME_ISSUER || 'https://auth.zcash.me',
+    clientId: env.ZCASHME_CLIENT_ID || '',
+    adminToken: env.ADMIN_TOKEN || '',
+    demoLogin: env.DEMO_LOGIN === '1',
+    reportThreshold: Number(env.REPORT_THRESHOLD || 3),
+    postLimit: Number(env.POST_LIMIT || 5),
+    postWindowMs: Number(env.POST_WINDOW_SEC || 600) * 1000,
+    secret: env.APP_SECRET || randomBytes(32).toString('hex'),
+  };
+}
+
+/** Shape a DB row for the public API. Never exposes reporters or internal counters. */
+export function publicPost(row) {
+  const verified = row.identity_type === 'zcashme';
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    body: row.body,
+    identity: row.identity_type,
+    displayName: row.identity_type === 'anonymous' ? null : row.display_name,
+    username: verified || row.identity_type === 'demo' ? row.username : null,
+    picture: verified ? row.picture : null,
+    tipAddress: row.author_address || row.tip_address || null,
+    tipAddressVerified: Boolean(row.author_address),
+  };
+}
+
+export function createApp(config, { fetchImpl = fetch } = {}) {
+  const db = openDb(config.dbPath);
+  const sessions = createSessionStore({ secure: config.baseUrl.startsWith('https://') });
+  const oidc = createOidcClient({ issuer: config.issuer, clientId: config.clientId, redirectUri: `${config.baseUrl}/callback`, fetchImpl });
+  const postLimiter = createRateLimiter({ limit: config.postLimit, windowMs: config.postWindowMs, secret: config.secret });
+  const reportLimiter = createRateLimiter({ limit: 20, windowMs: 3600_000, secret: config.secret });
+  const demoAddress = ZcashUtils.bech32Encode('utest', Array.from({ length: 140 }, (_, i) => (i * 13 + 5) % 32), 'bech32m');
+  const expectedOrigin = new URL(config.baseUrl).origin;
+
+  // ---------- helpers
+  const send = (res, status, body, headers = {}) => {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
+    res.end(JSON.stringify(body));
+  };
+  const redirect = (res, location) => { res.writeHead(302, { location, 'cache-control': 'no-store' }); res.end(); };
+  const clientIp = (req) => req.socket.remoteAddress || 'unknown';
+
+  async function readJson(req, max = 8 * 1024) {
+    if (!(req.headers['content-type'] || '').startsWith('application/json')) throw httpError(415, 'Expected JSON');
+    let size = 0; const chunks = [];
+    for await (const c of req) { size += c.length; if (size > max) throw httpError(413, 'Request too large'); chunks.push(c); }
+    try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw httpError(400, 'Invalid JSON'); }
+  }
+  function httpError(status, message) { return Object.assign(new Error(message), { status }); }
+
+  // CSRF defence for state-changing requests: same-origin check (SameSite=Lax cookie + JSON-only bodies too).
+  function checkOrigin(req) {
+    const origin = req.headers.origin;
+    if (origin && origin !== expectedOrigin) throw httpError(403, 'Cross-origin request blocked');
+  }
+
+  function sessionUser(req, res) { return sessions.get(req, res).data.user || null; }
+
+  // ---------- API handlers
+  async function createPost(req, res) {
+    checkOrigin(req);
+    const input = await readJson(req);
+    const body = cleanBody(input.body);
+    if (!body.ok) return send(res, 400, { error: body.error });
+    if (input.website) return send(res, 400, { error: 'Spam detected' }); // honeypot field
+
+    const rl = postLimiter.hit(clientIp(req));
+    if (!rl.allowed) return send(res, 429, { error: `Too many posts. Try again in ${rl.retryAfterSec}s.` }, { 'retry-after': String(rl.retryAfterSec) });
+
+    const identity = input.identity;
+    const p = { body: body.value, identityType: identity };
+    if (identity === 'anonymous') {
+      // Nothing about the author is stored, even when signed in.
+    } else if (identity === 'pseudonym') {
+      const name = cleanPseudonym(input.pseudonym);
+      if (!name.ok) return send(res, 400, { error: name.error });
+      const tip = await cleanTipAddress(input.tipAddress);
+      if (!tip.ok) return send(res, 400, { error: tip.error });
+      p.displayName = name.value;
+      p.tipAddress = tip.value;
+    } else if (identity === 'zcashme') {
+      const user = sessionUser(req, res);
+      if (!user) return send(res, 401, { error: 'Sign in with ZcashMe to post as verified' });
+      p.identityType = user.demo ? 'demo' : 'zcashme';
+      p.displayName = user.name || user.username;
+      p.username = user.username;
+      p.picture = user.demo ? null : user.picture;
+      p.authorAddress = user.address;
+    } else {
+      return send(res, 400, { error: 'identity must be anonymous, pseudonym or zcashme' });
+    }
+    const row = db.createPost(p);
+    return send(res, 201, { post: publicPost(row) });
+  }
+
+  function listPosts(req, res, url) {
+    const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
+    const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 100);
+    return send(res, 200, { posts: db.listPosts({ before, limit }).map(publicPost) });
+  }
+
+  async function reportPost(req, res, id) {
+    checkOrigin(req);
+    if (!db.getPost(id)) return send(res, 404, { error: 'Post not found' });
+    const rl = reportLimiter.hit(clientIp(req));
+    if (!rl.allowed) return send(res, 429, { error: 'Too many reports' });
+    // One report per browser session: store an HMAC of the session id, not the id itself.
+    const s = sessions.get(req, res, { create: true });
+    const reporter = createHmac('sha256', config.secret).update(s.id).digest('base64url');
+    const r = db.report(id, reporter, config.reportThreshold);
+    return send(res, 200, r);
+  }
+
+  function adminDelete(req, res, id) {
+    const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+    const ok = config.adminToken && token.length === config.adminToken.length &&
+      timingSafeEqual(Buffer.from(token), Buffer.from(config.adminToken));
+    if (!ok) return send(res, 401, { error: 'Admin token required' });
+    return send(res, db.hidePost(id) ? 200 : 404, { hidden: true });
+  }
+
+  function me(req, res) {
+    const user = sessionUser(req, res);
+    return send(res, 200, {
+      user: user && { address: user.address, username: user.username, name: user.name, picture: user.picture, demo: !!user.demo },
+      zcashmeEnabled: oidc.enabled,
+      demoLogin: config.demoLogin,
+    });
+  }
+
+  // ---------- auth handlers
+  async function login(req, res) {
+    if (!oidc.enabled) return redirect(res, '/?error=' + encodeURIComponent('ZcashMe sign-in is not configured (ZCASHME_CLIENT_ID)'));
+    const s = sessions.get(req, res, { create: true });
+    const { url, state, verifier } = await oidc.start();
+    s.data.oidc = { state, verifier, at: Date.now() };
+    return redirect(res, url);
+  }
+
+  async function callback(req, res, url) {
+    const s = sessions.get(req, res);
+    const pending = s.data.oidc;
+    delete s.data.oidc; // single use
+    try {
+      if (!pending || Date.now() - pending.at > 15 * 60_000) throw new Error('Sign-in expired, please try again');
+      const claims = await oidc.finish({ query: Object.fromEntries(url.searchParams), expectedState: pending.state, verifier: pending.verifier });
+      const info = await ZcashUtils.inspectAddress(claims.address);
+      if (!info.valid || info.type !== 'unified') throw new Error('Provider returned an invalid Zcash address');
+      s.data.user = { ...claims, picture: cleanPictureUrl(claims.picture) };
+      return redirect(res, '/?signedin=1');
+    } catch (e) {
+      return redirect(res, '/?error=' + encodeURIComponent(e.message));
+    }
+  }
+
+  function demoLogin(req, res) {
+    if (!config.demoLogin) return send(res, 404, { error: 'Not found' });
+    const s = sessions.get(req, res, { create: true });
+    s.data.user = { address: demoAddress, username: 'demo_student', name: 'Demo Student', picture: null, demo: true };
+    return redirect(res, '/?signedin=1');
+  }
+
+  function logout(req, res) {
+    checkOrigin(req);
+    sessions.destroy(req, res);
+    return send(res, 200, { ok: true });
+  }
+
+  // ---------- static files
+  async function serveStatic(req, res, pathname) {
+    const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
+    const full = normalize(join(PUBLIC_DIR, rel));
+    if (!full.startsWith(PUBLIC_DIR + sep)) return send(res, 403, { error: 'Forbidden' });
+    try {
+      const data = await readFile(full);
+      res.writeHead(200, { 'content-type': MIME[extname(full)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      res.end(data);
+    } catch {
+      send(res, 404, { error: 'Not found' });
+    }
+  }
+
+  // ---------- router
+  const SECURITY_HEADERS = {
+    'content-security-policy': "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; img-src 'self' https: data:; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  };
+
+  async function handle(req, res) {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+    const url = new URL(req.url, config.baseUrl);
+    const path = url.pathname;
+    const m = path.match(/^\/api\/posts\/(\d+)(\/report)?$/);
+    try {
+      if (path === '/api/posts' && req.method === 'GET') return listPosts(req, res, url);
+      if (path === '/api/posts' && req.method === 'POST') return await createPost(req, res);
+      if (m && m[2] && req.method === 'POST') return await reportPost(req, res, Number(m[1]));
+      if (m && !m[2] && req.method === 'DELETE') return adminDelete(req, res, Number(m[1]));
+      if (path === '/api/me' && req.method === 'GET') return me(req, res);
+      if (path === '/auth/login' && req.method === 'GET') return await login(req, res);
+      if (path === '/callback' && req.method === 'GET') return await callback(req, res, url);
+      if (path === '/auth/demo' && req.method === 'GET') return demoLogin(req, res);
+      if (path === '/auth/logout' && req.method === 'POST') return logout(req, res);
+      if (req.method === 'GET' && !path.startsWith('/api/')) return await serveStatic(req, res, path);
+      return send(res, 404, { error: 'Not found' });
+    } catch (e) {
+      if (!e.status) console.error(e);
+      return send(res, e.status || 500, { error: e.status ? e.message : 'Internal error' });
+    }
+  }
+
+  const server = createServer((req, res) => { handle(req, res); });
+  return { server, db, close: () => new Promise((r) => server.close(() => { db.close(); r(); })) };
+}
+
+// ---------- entry point
+if (process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv[1])) {
+  const config = loadConfig();
+  const { server } = createApp(config);
+  server.listen(config.port, () => {
+    console.log(`Campus Board running at ${config.baseUrl}`);
+    console.log(`ZcashMe sign-in: ${config.clientId ? 'enabled (client ' + config.clientId + ')' : 'disabled: set ZCASHME_CLIENT_ID'}`);
+    if (config.demoLogin) console.log('DEMO_LOGIN=1: demo sign-in is ON (never use in production)');
+  });
+}

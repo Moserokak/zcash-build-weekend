@@ -1,13 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>zcash-utils tests</title>
-<style>body{font:14px system-ui;margin:24px} .ok{color:#1a7f37} .bad{color:#c62828} li{margin:2px 0}</style></head>
-<body>
-<h1>zcash-utils tests</h1>
-<div id="sum"></div>
-<ul id="out"></ul>
-<script src="zcash-utils.js"></script>
-<script>
 (async () => {
   const Z = window.ZcashUtils;
   const results = [];
@@ -73,6 +63,3 @@
   document.getElementById('out').innerHTML = results.map(([ok, n]) => `<li class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'} ${n}</li>`).join('');
   window.__results = { failed, total: results.length, results };
 })();
-</script>
-</body>
-</html>

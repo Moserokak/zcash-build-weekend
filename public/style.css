@@ -276,3 +276,10 @@ footer a { color: inherit; font-weight: 700; }
   transform: rotate(-2deg);
 }
 .board-tabs .tab-all[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* ---------- translation */
+.translation { margin: -4px 0 14px; padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 12px; background: #fff; }
+.translation-text { margin: 0 0 6px; font-size: 16px; white-space: pre-wrap; word-break: break-word; }
+.translation small { color: var(--muted); font-size: 12px; }
+.translation a { color: var(--ink); font-weight: 700; font-size: 13px; }
+.post-actions .translate-btn { background: #fff; }

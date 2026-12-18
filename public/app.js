@@ -173,6 +173,67 @@
     };
   }
 
+  // ---------- translation: on this device first; Google Translate only as a link the reader clicks
+  const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  const translators = new Map(); // "en>ru" -> Promise<Translator>
+
+  async function translateOnDevice(text, from, to) {
+    if (!('Translator' in self)) throw new Error('unsupported');
+    const key = from + '>' + to;
+    if (!translators.has(key)) {
+      // Some browsers expose the API but never answer: give up quickly.
+      const state = await withTimeout(self.Translator.availability({ sourceLanguage: from, targetLanguage: to }), 3000);
+      if (state === 'unavailable') throw new Error('unavailable');
+      translators.set(key, withTimeout(self.Translator.create({ sourceLanguage: from, targetLanguage: to }), 30000));
+    }
+    try {
+      const tr = await translators.get(key);
+      return await withTimeout(tr.translate(text), 15000);
+    } catch (e) {
+      translators.delete(key);
+      throw e;
+    }
+  }
+
+  function setupTranslate(p, li) {
+    const btn = li.querySelector('.translate-btn');
+    const box = li.querySelector('.translation');
+    const from = I.detectLang(p.body);
+    if (!from || from === I.lang) return; // already in the reader's language: no button
+    btn.hidden = false;
+    btn.textContent = t('post.translate');
+    btn.onclick = async () => {
+      if (!box.hidden) { box.hidden = true; btn.textContent = t('post.translate'); return; }
+      const to = I.lang;
+      btn.disabled = true;
+      btn.textContent = t('post.translating');
+      box.textContent = '';
+      try {
+        const out = await translateOnDevice(p.body, from, to);
+        const text = document.createElement('p');
+        text.className = 'translation-text';
+        text.textContent = out;
+        const note = document.createElement('small');
+        note.textContent = t('post.translatedOnDevice');
+        box.append(text, note);
+      } catch {
+        const note = document.createElement('small');
+        note.textContent = t('post.translateUnavailable') + ' ';
+        const a = document.createElement('a');
+        a.href = `https://translate.google.com/?sl=${from}&tl=${to}&op=translate&text=${encodeURIComponent(p.body)}`;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = t('post.openGoogle');
+        const warn = document.createElement('small');
+        warn.textContent = ' ' + t('post.googleNote');
+        box.append(note, a, warn);
+      }
+      box.hidden = false;
+      btn.disabled = false;
+      btn.textContent = t('post.hideTranslation');
+    };
+  }
+
   function renderPost(p, isReply = false) {
     const li = $('post-tpl').content.firstElementChild.cloneNode(true);
     const badge = li.querySelector('.badge');
@@ -200,6 +261,7 @@
     time.textContent = timeAgo(p.createdAt);
     time.dateTime = new Date(p.createdAt).toISOString();
     li.querySelector('.post-body').textContent = p.body;
+    setupTranslate(p, li);
 
     const tipBtn = li.querySelector('.tip-btn');
     tipBtn.textContent = t('post.tip');

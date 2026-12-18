@@ -63,3 +63,11 @@ test('server validation errors are translated', async () => {
   assert.equal(I.serverError('Too many posts. Try again in 42s.'), 'Слишком много постов. Попробуйте через 42 с.');
   assert.equal(I.serverError('Something new'), 'Something new', 'unknown messages pass through');
 });
+
+test('post language is guessed locally for the Translate button', () => {
+  const I = loadI18n(['ru-RU']);
+  assert.equal(I.detectLang('Кітапханада Wi-Fi тағы істемейді'), 'kk');
+  assert.equal(I.detectLang('Отдам бесплатно мини-холодильник'), 'ru');
+  assert.equal(I.detectLang('Selling my Calculus I textbook, 5 000 ₸'), 'en');
+  assert.equal(I.detectLang('😩 123'), null);
+});

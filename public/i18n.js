@@ -50,6 +50,13 @@
       'board.clubs': 'Clubs & events',
       'feed.emptyBoard': 'Nothing on this board yet. Start the conversation!',
       'err.unknownBoard': 'Unknown board',
+      'post.translate': '🌐 Translate',
+      'post.translating': 'Translating…',
+      'post.hideTranslation': 'Hide translation',
+      'post.translatedOnDevice': 'Translated on your device: the text did not leave your computer.',
+      'post.translateUnavailable': 'Your browser cannot translate this language on your device.',
+      'post.openGoogle': 'Open in Google Translate ↗',
+      'post.googleNote': 'The text will be sent to Google.',
       'post.reply': '💬 Reply',
       'reply.placeholder': 'Write a reply…',
       'reply.send': 'Reply',
@@ -143,6 +150,13 @@
       'board.clubs': 'Клубы и события',
       'feed.emptyBoard': 'В этом разделе пока пусто. Начните разговор!',
       'err.unknownBoard': 'Неизвестный раздел',
+      'post.translate': '🌐 Перевести',
+      'post.translating': 'Перевожу…',
+      'post.hideTranslation': 'Скрыть перевод',
+      'post.translatedOnDevice': 'Переведено на вашем устройстве: текст не покидал компьютер.',
+      'post.translateUnavailable': 'Ваш браузер не умеет переводить этот язык на устройстве.',
+      'post.openGoogle': 'Открыть в Google Переводчике ↗',
+      'post.googleNote': 'Текст будет отправлен в Google.',
       'post.reply': '💬 Ответить',
       'reply.placeholder': 'Напишите ответ…',
       'reply.send': 'Ответить',
@@ -235,6 +249,13 @@
       'board.clubs': 'Клубтар мен іс-шаралар',
       'feed.emptyBoard': 'Бұл бөлімде әзірге ештеңе жоқ. Әңгімені бастаңыз!',
       'err.unknownBoard': 'Белгісіз бөлім',
+      'post.translate': '🌐 Аудару',
+      'post.translating': 'Аударып жатырмын…',
+      'post.hideTranslation': 'Аударманы жасыру',
+      'post.translatedOnDevice': 'Құрылғыңызда аударылды: мәтін компьютерден шыққан жоқ.',
+      'post.translateUnavailable': 'Браузеріңіз бұл тілді құрылғыда аудара алмайды.',
+      'post.openGoogle': 'Google Аудармашыда ашу ↗',
+      'post.googleNote': 'Мәтін Google-ға жіберіледі.',
       'post.reply': '💬 Жауап беру',
       'reply.placeholder': 'Жауап жазыңыз…',
       'reply.send': 'Жауап беру',
@@ -351,6 +372,17 @@
     return s;
   }
 
+  // Rough language guess for a post, done locally (nothing is sent anywhere):
+  // Kazakh-only letters -> kk, otherwise mostly Cyrillic -> ru, mostly Latin -> en.
+  function detectLang(text) {
+    const s = String(text || '');
+    if (/[әғқңөұүһіӘҒҚҢӨҰҮҺІ]/.test(s)) return 'kk';
+    const cyr = (s.match(/[а-яёА-ЯЁ]/g) || []).length;
+    const lat = (s.match(/[a-zA-Z]/g) || []).length;
+    if (!cyr && !lat) return null;
+    return cyr >= lat ? 'ru' : 'en';
+  }
+
   function apply(root = document) {
     document.documentElement.lang = lang;
     document.title = t('page.title');
@@ -369,7 +401,7 @@
   }
 
   window.I18N = {
-    t, apply, setLang, serverError, LANGS, DICT,
+    t, apply, setLang, serverError, detectLang, LANGS, DICT,
     get lang() { return lang; },
     get locale() { return LOCALE[lang]; },
     onChange(fn) { listeners.push(fn); },

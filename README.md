@@ -13,6 +13,8 @@ A campus message board where every post chooses **how its author is identified**
 
 Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam is limited with rate limits, a honeypot field, community reports, and a moderator delete.
 
+Anyone can **reply** to a post, and each reply again picks its own identity level (so an anonymous question can get a verified answer that readers can tip).
+
 The interface is available in **English, Русский and Қазақша** (switch in the top-right corner; the browser language is picked by default).
 
 ## 1. Team
@@ -30,7 +32,7 @@ The interface is available in **English, Русский and Қазақша** (sw
   3. Readers see a badge that can't be faked (pseudonyms like "Verified Bob", "✓ Admin" are rejected) and can tip verified authors in ZEC.
 
 **Built before the event:** Everything in this repository was prepared on Dec 16–18, 2026, before Build Weekend (allowed by the rules). The commit history shows exactly what was added when; work done during the event is in later commits.
-**Reused code / libraries:** `qrcode-generator` 1.4.4 (MIT, loaded from jsDelivr) for QR codes. No npm dependencies: Node's built-in `http`, `crypto` and `sqlite` modules.
+**Reused code / libraries:** `qrcode-generator` 1.4.4 (MIT, loaded from jsDelivr) for QR codes. Fonts Unbounded and Onest (SIL OFL, via `@fontsource-variable` on jsDelivr). No npm dependencies: Node's built-in `http`, `crypto` and `sqlite` modules.
 **AI assistance:** The code was written with the help of Claude (Anthropic) and reviewed, run and tested by me. `public/zcash-utils.js`, the server, the UI and the tests were AI-assisted.
 
 ## 3. Zcash Integration
@@ -53,6 +55,7 @@ The interface is available in **English, Русский and Қазақша** (sw
 - *Enforced by Zcash:* privacy of tips; that only the holder of the address's viewing key can read the login code.
 - *Trusted to ZcashMe:* that it ran the payment + code check correctly before returning a `sub`. We fetch claims server-to-server from its `userinfo` endpoint with a token we obtained via PKCE, so the browser can't forge them.
 - *Trusted to this app's operator:* honest storage, moderation, and not logging IPs at the reverse-proxy level.
+- *Third party:* the QR library and the fonts are loaded from jsDelivr, so jsDelivr sees visitors' IP addresses (not what they post). Self-host these files to remove that.
 - *Known limits:* one wallet can create many unified addresses → one person can have many verified accounts (Sybil). A holder of a user's incoming viewing key could also log in as them (see Applied Zcash *Log in with Zcash*, Limits).
 
 ## 4. Installation
@@ -77,7 +80,7 @@ The interface is available in **English, Русский and Қазақша** (sw
   Open http://localhost:3000
 
 ## 6. Testing
-- **Automated tests** (23 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe and checks that all three languages have every phrase):
+- **Automated tests** (27 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies and the database upgrade):
   ```
   npm test
   ```
@@ -89,11 +92,12 @@ The interface is available in **English, Русский and Қазақша** (sw
   4. With `DEMO_LOGIN=1`: "Use demo account" → post as Verified → badge shows **DEMO (not verified)**.
   5. With `ZCASHME_CLIENT_ID`: "Sign in with ZcashMe" → pay 0.002 ZEC → enter code → post shows **✅ Verified Zcash** with your ZcashMe name.
   6. Report a post from 3 different browsers → it disappears.
-  7. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
-- **Expected results:** as described in each step; `npm test` prints `pass 23, fail 0`.
+  7. Click "💬 Reply" under a post, pick Pseudonym, send → the reply appears under the post with its own badge.
+  8. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
+- **Expected results:** as described in each step; `npm test` prints `pass 27, fail 0`.
 
 ## 7. Project Limitations
-- **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts, no replies yet. Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.
+- **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts. Replies are one level deep (a reply to a reply goes under the original post). Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.
 - **Known issues:** sessions are in memory, so restarting the server signs everyone out. Rate limiting is per IP, so users behind one NAT (campus wifi) share a limit.
 - **Security notes:** prototype, not audited. Never enable `DEMO_LOGIN` in production. Put it behind HTTPS (`BASE_URL=https://…` enables `Secure` cookies).
 

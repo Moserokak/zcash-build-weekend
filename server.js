@@ -222,7 +222,7 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
 
   // ---------- router
   const SECURITY_HEADERS = {
-    'content-security-policy': "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; img-src 'self' https: data:; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'content-security-policy': "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; img-src 'self' https: data:; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
   };

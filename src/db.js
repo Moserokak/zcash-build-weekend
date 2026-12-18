@@ -26,6 +26,13 @@ CREATE TABLE IF NOT EXISTS reports (
   PRIMARY KEY (post_id, reporter)
 );
 CREATE INDEX IF NOT EXISTS posts_visible ON posts (hidden, id DESC);
+CREATE TABLE IF NOT EXISTS translations (  -- cache of machine translations of public post text
+  post_id     INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  lang        TEXT    NOT NULL,
+  text        TEXT    NOT NULL,
+  created_at  INTEGER NOT NULL,
+  PRIMARY KEY (post_id, lang)
+);
 `;
 // Runs after the upgrade below, so parent_id exists in new and old databases alike.
 const INDEXES = `CREATE INDEX IF NOT EXISTS posts_replies ON posts (parent_id, id);`;
@@ -60,6 +67,8 @@ export function openDb(path = ':memory:') {
     countReports: db.prepare(`SELECT COUNT(*) AS n FROM reports WHERE post_id = ?`),
     setReports: db.prepare(`UPDATE posts SET reports = ?, hidden = CASE WHEN ? >= ? THEN 1 ELSE hidden END WHERE id = ?`),
     hide: db.prepare(`UPDATE posts SET hidden = 1 WHERE id = ?`),
+    getTr: db.prepare(`SELECT text FROM translations WHERE post_id = ? AND lang = ?`),
+    putTr: db.prepare(`INSERT OR REPLACE INTO translations (post_id, lang, text, created_at) VALUES (?, ?, ?, ?)`),
   };
 
   return {
@@ -87,6 +96,8 @@ export function openDb(path = ':memory:') {
       return { added, reports: n, hidden: !!post?.hidden };
     },
     hidePost(id) { return q.hide.run(id).changes > 0; },
+    getTranslation(postId, lang) { return q.getTr.get(postId, lang)?.text ?? null; },
+    saveTranslation(postId, lang, text) { q.putTr.run(postId, lang, text, Date.now()); },
     close() { db.close(); },
   };
 }

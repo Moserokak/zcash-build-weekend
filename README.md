@@ -17,7 +17,7 @@ Posts live on five **boards**: 🏛 Campus, 📚 Study, 🛏 Dorms, 🛒 Market 
 
 Anyone can **reply** to a post, and each reply again picks its own identity level (so an anonymous question can get a verified answer that readers can tip).
 
-Posts written in another language get a **🌐 Translate** button. Translation runs **on the reader's device** with the browser's built-in Translator API (Chrome 138+ desktop), so the text never leaves the computer. If the browser can't do it (for example Kazakh, or other browsers), the reader gets a link to Google Translate, clearly marked "the text will be sent to Google", and nothing is sent unless they click it.
+Posts written in another language are **translated automatically** into the reader's language ("🌐 Translated from Kazakh · Show original"). The **server** translates the public post text and caches it in the database, so the reader's browser never talks to a translation service. With `GOOGLE_TRANSLATE_API_KEY` set it uses Google Cloud Translation (supports Kazakh); without a key it uses the free MyMemory API, which handles English ↔ Russian but not Kazakh. Posts that can't be translated get a "🌐 Translate" button with a Google Translate link, clearly marked "the text will be sent to Google".
 
 The interface is available in **English, Русский and Қазақша** (switch in the top-right corner; the browser language is picked by default).
 
@@ -59,7 +59,7 @@ The interface is available in **English, Русский and Қазақша** (sw
 - *Enforced by Zcash:* privacy of tips; that only the holder of the address's viewing key can read the login code.
 - *Trusted to ZcashMe:* that it ran the payment + code check correctly before returning a `sub`. We fetch claims server-to-server from its `userinfo` endpoint with a token we obtained via PKCE, so the browser can't forge them.
 - *Trusted to this app's operator:* honest storage, moderation, and not logging IPs at the reverse-proxy level.
-- *Third parties:* none for the page itself: scripts, styles and fonts come only from this server (enforced by the Content-Security-Policy). Translation uses the browser's own on-device model; the Google Translate fallback is an ordinary link the reader chooses to open. The only automatic exception is ZcashMe profile pictures on verified posts, which the browser loads from the picture's own host, so that host can see a reader's IP address.
+- *Third parties:* none for the page itself: scripts, styles and fonts come only from this server (enforced by the Content-Security-Policy). Machine translation is done by the server: only the post text (already public) and the language pair go to the translation provider, never who is reading. The Google Translate fallback is an ordinary link the reader chooses to open. The only automatic exception is ZcashMe profile pictures on verified posts, which the browser loads from the picture's own host, so that host can see a reader's IP address.
 - *Known limits:* one wallet can create many unified addresses → one person can have many verified accounts (Sybil). A holder of a user's incoming viewing key could also log in as them (see Applied Zcash *Log in with Zcash*, Limits).
 
 ## 4. Installation
@@ -77,6 +77,7 @@ The interface is available in **English, Русский and Қазақша** (sw
   - `ZCASHME_CLIENT_ID`: client ID registered with ZcashMe for redirect URI `http://localhost:3000/callback`. Without it, the "Sign in with ZcashMe" button is disabled.
   - `DEMO_LOGIN=1`: enables a **demo account** so judges can try the verified flow without a ZcashMe client. Demo posts are always labelled **"DEMO (not verified)"**, never with the verified badge.
   - `ADMIN_TOKEN`: moderator token for deleting posts.
+  - `GOOGLE_TRANSLATE_API_KEY` (optional): Google Cloud Translation key, needed to translate **Kazakh** posts. Without it, English ↔ Russian still works through MyMemory. `TRANSLATE_PROVIDER=off` disables translation.
   - `SEED_TIP_ADDRESS` (optional): **your own** shielded address, used for tip buttons on demo posts.
 - **Commands to run the project:**
   ```
@@ -86,7 +87,7 @@ The interface is available in **English, Русский and Қазақша** (sw
 - **Demo content (optional):** `npm run seed` fills an empty board with 12 made-up posts and 13 replies in Kazakh, Russian and English (`npm run seed -- --reset` replaces everything). Demo "verified" authors use the DEMO label, never the verified badge. Tip buttons appear only if you set `SEED_TIP_ADDRESS` to your own address: the app never invents addresses, because ZEC sent to an address nobody owns would be lost.
 
 ## 6. Testing
-- **Automated tests** (31 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content and the database upgrade):
+- **Automated tests** (33 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content and the database upgrade):
   ```
   npm test
   ```
@@ -100,9 +101,9 @@ The interface is available in **English, Русский and Қазақша** (sw
   6. Report a post from 3 different browsers → it disappears.
   7. Click "💬 Reply" under a post, pick Pseudonym, send → the reply appears under the post with its own badge.
   8. Click the 🛒 Market tab → only market posts are shown; posting while another board is selected in the form jumps to that board.
-  9. With the interface in Russian, click "🌐 Перевести" on an English post → a translation appears under it (Chrome desktop), or a Google Translate link with a privacy warning.
+  9. Switch the interface to РУС → English posts are shown in Russian with "🌐 Переведено с английского · Показать оригинал". Kazakh posts are translated too if `GOOGLE_TRANSLATE_API_KEY` is set; otherwise they get a "🌐 Перевести" button with a Google Translate link.
   10. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
-- **Expected results:** as described in each step; `npm test` prints `pass 31, fail 0`.
+- **Expected results:** as described in each step; `npm test` prints `pass 33, fail 0`.
 
 ## 7. Project Limitations
 - **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts. Replies are one level deep (a reply to a reply goes under the original post). Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.

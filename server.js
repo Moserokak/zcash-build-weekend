@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { openDb, MAX_REPLIES } from './src/db.js';
+import { createTranslator, detectLang, TRANSLATE_LANGS } from './src/translate.js';
 import { createOidcClient } from './src/oidc.js';
 import { createSessionStore } from './src/sessions.js';
 import { createRateLimiter } from './src/ratelimit.js';
@@ -32,6 +33,11 @@ export function loadConfig(env = process.env) {
     postLimit: Number(env.POST_LIMIT || 5),
     postWindowMs: Number(env.POST_WINDOW_SEC || 600) * 1000,
     secret: env.APP_SECRET || randomBytes(32).toString('hex'),
+    // Translation of post text: google (needs key, supports Kazakh) | mymemory (no key, en<->ru) | off
+    translateProvider: env.TRANSLATE_PROVIDER || '',
+    googleTranslateKey: env.GOOGLE_TRANSLATE_API_KEY || '',
+    googleTranslateUrl: env.GOOGLE_TRANSLATE_URL || undefined,
+    mymemoryUrl: env.MYMEMORY_URL || undefined,
   };
 }
 
@@ -50,6 +56,7 @@ export function publicPost(row) {
     tipAddressVerified: Boolean(row.author_address),
     parentId: row.parent_id ?? null,
     board: row.board || 'campus',
+    lang: detectLang(row.body),
   };
 }
 
@@ -59,6 +66,12 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
   const oidc = createOidcClient({ issuer: config.issuer, clientId: config.clientId, redirectUri: `${config.baseUrl}/callback`, fetchImpl });
   const postLimiter = createRateLimiter({ limit: config.postLimit, windowMs: config.postWindowMs, secret: config.secret });
   const reportLimiter = createRateLimiter({ limit: 20, windowMs: 3600_000, secret: config.secret });
+  const translateLimiter = createRateLimiter({ limit: 300, windowMs: 3600_000, secret: config.secret });
+  const translator = createTranslator({
+    provider: config.translateProvider, apiKey: config.googleTranslateKey,
+    googleUrl: config.googleTranslateUrl, mymemoryUrl: config.mymemoryUrl, fetchImpl,
+  });
+  const translating = new Map(); // "postId:lang" -> Promise, so parallel readers share one provider call
   const demoAddress = ZcashUtils.bech32Encode('utest', Array.from({ length: 140 }, (_, i) => (i * 13 + 5) % 32), 'bech32m');
   const expectedOrigin = new URL(config.baseUrl).origin;
 
@@ -169,12 +182,43 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     return send(res, db.hidePost(id) ? 200 : 404, { hidden: true });
   }
 
+  async function translatePost(req, res, id, url) {
+    const post = db.getPost(id);
+    if (!post || post.hidden) return send(res, 404, { error: 'Post not found' });
+    const to = url.searchParams.get('to');
+    if (!TRANSLATE_LANGS.includes(to)) return send(res, 400, { error: 'Unknown language' });
+    const from = detectLang(post.body);
+    if (!from || from === to) return send(res, 400, { error: 'Nothing to translate' });
+
+    const cached = db.getTranslation(id, to);
+    if (cached) return send(res, 200, { text: cached, from, to, provider: 'cache' });
+    if (!translator.supports(from, to)) return send(res, 503, { error: 'Translation not available for this language', unavailable: true });
+    const rl = translateLimiter.hit(clientIp(req));
+    if (!rl.allowed) return send(res, 429, { error: 'Too many translations, try later', unavailable: true });
+
+    const key = `${id}:${to}`;
+    if (!translating.has(key)) {
+      translating.set(key, translator.translate(post.body, from, to)
+        .then((text) => { db.saveTranslation(id, to, text); return text; })
+        .finally(() => translating.delete(key)));
+    }
+    try {
+      const text = await translating.get(key);
+      return send(res, 200, { text, from, to, provider: translator.name });
+    } catch (e) {
+      if (!e.provider) console.error(e);
+      return send(res, 502, { error: 'Translation failed', unavailable: true });
+    }
+  }
+
   function me(req, res) {
     const user = sessionUser(req, res);
     return send(res, 200, {
       user: user && { address: user.address, username: user.username, name: user.name, picture: user.picture, demo: !!user.demo },
       zcashmeEnabled: oidc.enabled,
       demoLogin: config.demoLogin,
+      // Which language pairs the server can translate, so the page doesn't ask for impossible ones.
+      translate: { provider: translator.enabled ? translator.name : 'off', kazakh: translator.supports('kk', 'ru') },
     });
   }
 
@@ -246,6 +290,8 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
       if (path === '/api/posts' && req.method === 'GET') return listPosts(req, res, url);
       if (path === '/api/posts' && req.method === 'POST') return await createPost(req, res);
       if (m && m[2] && req.method === 'POST') return await reportPost(req, res, Number(m[1]));
+      const tm = path.match(/^\/api\/posts\/(\d+)\/translation$/);
+      if (tm && req.method === 'GET') return await translatePost(req, res, Number(tm[1]), url);
       if (m && !m[2] && req.method === 'DELETE') return adminDelete(req, res, Number(m[1]));
       if (path === '/api/me' && req.method === 'GET') return me(req, res);
       if (path === '/auth/login' && req.method === 'GET') return await login(req, res);

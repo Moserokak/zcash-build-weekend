@@ -113,3 +113,33 @@ test('demo seed: valid content, honest identities, no invented tip addresses', a
   assert.ok(db2.raw.prepare('SELECT COUNT(*) AS n FROM posts WHERE tip_address = ?').get(unifiedMain).n > 0);
   db.close(); db2.close();
 });
+
+test('translator: language guess, splitting, MyMemory without Kazakh', async () => {
+  const { detectLang, splitForTranslation, createTranslator } = await import('../src/translate.js');
+  assert.equal(detectLang('Асханадағы баға тағы көтерілді'), 'kk');
+  assert.equal(detectLang('Отдам холодильник'), 'ru');
+  assert.equal(detectLang('Lost a black umbrella'), 'en');
+
+  const long = ('Это предложение для проверки. ').repeat(40).trim();
+  const parts = splitForTranslation(long, 450);
+  assert.ok(parts.length > 1);
+  assert.ok(parts.every((x) => Buffer.byteLength(x) <= 450));
+  assert.equal(parts.join(' '), long);
+
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    const q = new URL(url).searchParams.get('q');
+    return new Response(JSON.stringify({ responseStatus: 200, responseData: { translatedText: 'RU: ' + q + ' &amp; &#39;ok&#39;' } }));
+  };
+  const mm = createTranslator({ fetchImpl, mymemoryUrl: 'http://mock/get' });
+  assert.equal(mm.name, 'mymemory');
+  assert.equal(mm.supports('en', 'ru'), true);
+  assert.equal(mm.supports('kk', 'ru'), false, 'MyMemory has no Kazakh');
+  assert.equal(await mm.translate('Hello', 'en', 'ru'), "RU: Hello & 'ok'");
+  await assert.rejects(mm.translate('Сәлем', 'kk', 'ru'));
+  assert.equal(calls.length, 1, 'unsupported pair never calls the provider');
+
+  assert.equal(createTranslator({ apiKey: 'k' }).name, 'google');
+  assert.equal(createTranslator({ provider: 'off' }).enabled, false);
+});

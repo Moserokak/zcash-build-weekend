@@ -12,6 +12,7 @@ const UA = Z.bech32Encode('u', Array.from({ length: 140 }, (_, i) => (i * 11 + 1
 // ---------- mock ZcashMe (OIDC provider)
 let mock, mockUrl;
 const issued = new Map(); // code -> {challenge, redirect_uri}
+let googleCalls = 0;
 function startMock() {
   mock = createServer(async (req, res) => {
     const u = new URL(req.url, mockUrl);
@@ -37,6 +38,14 @@ function startMock() {
         createHash('sha256').update(p.get('code_verifier') || '').digest('base64url') === rec.challenge;
       return ok ? json(200, { access_token: 'at-1', token_type: 'Bearer' }) : json(400, { error: 'invalid_grant' });
     }
+    if (u.pathname === '/google' && req.method === 'POST') { // mock Google Cloud Translation v2
+      let body = ''; for await (const c of req) body += c;
+      const j = JSON.parse(body);
+      googleCalls++;
+      if (u.searchParams.get('key') !== 'test-key') return json(403, { error: { message: 'bad key' } });
+      if (j.q.includes('FAIL')) return json(500, {});
+      return json(200, { data: { translations: [{ translatedText: `[${j.source}>${j.target}] ${j.q}` }] } });
+    }
     if (u.pathname === '/me') {
       if (req.headers.authorization !== 'Bearer at-1') return json(401, { error: 'invalid_token' });
       return json(200, { sub: UA, zcash_unified_address: UA, name: 'Aigerim', preferred_username: 'aigerim', picture: 'https://example.com/a.png' });
@@ -51,7 +60,7 @@ let app, base;
 before(async () => {
   await startMock();
   const port = 0;
-  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2' });
+  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google' });
   app = createApp(cfg);
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
@@ -275,4 +284,27 @@ test('boards: posts go to a board, the feed can be filtered, replies stay on the
   assert.ok(market.boardCounts.market >= 1);
   const all = (await c('/api/posts?board=nonsense')).json.posts;
   assert.ok(all.some((p) => p.id === g.id) && all.some((p) => p.id === m.id), 'unknown board = all');
+});
+
+test('translation: server translates public post text, caches it, and reports what it can do', async () => {
+  const c = client();
+  const me = (await c('/api/me')).json;
+  assert.deepEqual(me.translate, { provider: 'google', kazakh: true });
+  const p = (await c('/api/posts', { method: 'POST', body: { body: 'Кітапханада Wi-Fi тағы істемейді', identity: 'anonymous' } })).json.post;
+  assert.equal(p.lang, 'kk');
+  const before = googleCalls;
+  const r1 = await c(`/api/posts/${p.id}/translation?to=ru`);
+  assert.equal(r1.status, 200);
+  assert.equal(r1.json.text, '[kk>ru] Кітапханада Wi-Fi тағы істемейді');
+  const r2 = await c(`/api/posts/${p.id}/translation?to=ru`);
+  assert.equal(r2.json.provider, 'cache');
+  assert.equal(googleCalls, before + 1, 'second request served from the database');
+
+  assert.equal((await c(`/api/posts/${p.id}/translation?to=kk`)).status, 400, 'same language');
+  assert.equal((await c(`/api/posts/${p.id}/translation?to=de`)).status, 400, 'unknown language');
+  assert.equal((await c('/api/posts/999999/translation?to=ru')).status, 404);
+  const bad = (await c('/api/posts', { method: 'POST', body: { body: 'Please FAIL this one', identity: 'anonymous' } })).json.post;
+  const r3 = await c(`/api/posts/${bad.id}/translation?to=ru`);
+  assert.equal(r3.status, 502);
+  assert.equal(r3.json.unavailable, true);
 });

@@ -173,65 +173,85 @@
     };
   }
 
-  // ---------- translation: on this device first; Google Translate only as a link the reader clicks
-  const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
-  const translators = new Map(); // "en>ru" -> Promise<Translator>
+  // ---------- translation: the server translates public post text (src/translate.js) and caches it.
+  // The reader's browser only talks to this server; Google Translate is just a link the reader may click.
+  const trCache = new Map(); // "id:lang" -> translated text, or null if it failed
+  const trInFlight = new Map(); // "id:lang" -> Promise
+  const showOriginal = new Set(); // post ids the reader switched back to the original
 
-  async function translateOnDevice(text, from, to) {
-    if (!('Translator' in self)) throw new Error('unsupported');
-    const key = from + '>' + to;
-    if (!translators.has(key)) {
-      // Some browsers expose the API but never answer: give up quickly.
-      const state = await withTimeout(self.Translator.availability({ sourceLanguage: from, targetLanguage: to }), 3000);
-      if (state === 'unavailable') throw new Error('unavailable');
-      translators.set(key, withTimeout(self.Translator.create({ sourceLanguage: from, targetLanguage: to }), 30000));
+  function serverCanTranslate(from, to) {
+    const tr = me.translate || {};
+    if (!tr.provider || tr.provider === 'off') return false;
+    return (from !== 'kk' && to !== 'kk') || Boolean(tr.kazakh);
+  }
+
+  function fetchTranslation(id, to) {
+    const key = `${id}:${to}`;
+    if (!trInFlight.has(key)) {
+      trInFlight.set(key, api(`/api/posts/${id}/translation?to=${to}`)
+        .then((d) => { trCache.set(key, d.text); }, () => { trCache.set(key, null); })
+        .finally(() => trInFlight.delete(key)));
     }
-    try {
-      const tr = await translators.get(key);
-      return await withTimeout(tr.translate(text), 15000);
-    } catch (e) {
-      translators.delete(key);
-      throw e;
-    }
+    return trInFlight.get(key);
+  }
+
+  function googleFallback(box, p, from, to) {
+    box.textContent = '';
+    const note = document.createElement('small');
+    note.textContent = t('post.translateUnavailable') + ' ';
+    const a = document.createElement('a');
+    a.href = `https://translate.google.com/?sl=${from}&tl=${to}&op=translate&text=${encodeURIComponent(p.body)}`;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = t('post.openGoogle');
+    const warn = document.createElement('small');
+    warn.textContent = ' ' + t('post.googleNote');
+    box.append(note, a, warn);
+    box.hidden = false;
   }
 
   function setupTranslate(p, li) {
-    const btn = li.querySelector('.translate-btn');
+    const bodyEl = li.querySelector('.post-body');
     const box = li.querySelector('.translation');
-    const from = I.detectLang(p.body);
-    if (!from || from === I.lang) return; // already in the reader's language: no button
-    btn.hidden = false;
-    btn.textContent = t('post.translate');
-    btn.onclick = async () => {
-      if (!box.hidden) { box.hidden = true; btn.textContent = t('post.translate'); return; }
-      const to = I.lang;
-      btn.disabled = true;
-      btn.textContent = t('post.translating');
+    const btn = li.querySelector('.translate-btn');
+    const from = p.lang || I.detectLang(p.body);
+    const to = I.lang;
+    if (!from || from === to) return; // already in the reader's language
+    const key = `${p.id}:${to}`;
+
+    // Can't translate here: offer the Google link on request.
+    if (!serverCanTranslate(from, to) || trCache.get(key) === null) {
+      box.hidden = true;
+      btn.hidden = false;
+      btn.textContent = t('post.translate');
+      btn.onclick = () => { if (box.hidden) googleFallback(box, p, from, to); else box.hidden = true; };
+      return;
+    }
+
+    const draw = () => {
+      const text = trCache.get(key);
       box.textContent = '';
-      try {
-        const out = await translateOnDevice(p.body, from, to);
-        const text = document.createElement('p');
-        text.className = 'translation-text';
-        text.textContent = out;
-        const note = document.createElement('small');
-        note.textContent = t('post.translatedOnDevice');
-        box.append(text, note);
-      } catch {
-        const note = document.createElement('small');
-        note.textContent = t('post.translateUnavailable') + ' ';
-        const a = document.createElement('a');
-        a.href = `https://translate.google.com/?sl=${from}&tl=${to}&op=translate&text=${encodeURIComponent(p.body)}`;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.textContent = t('post.openGoogle');
-        const warn = document.createElement('small');
-        warn.textContent = ' ' + t('post.googleNote');
-        box.append(note, a, warn);
-      }
       box.hidden = false;
-      btn.disabled = false;
-      btn.textContent = t('post.hideTranslation');
+      const note = document.createElement('small');
+      if (text === undefined) { note.textContent = t('tr.translating'); box.append(note); return; }
+      const original = showOriginal.has(p.id);
+      bodyEl.textContent = original ? p.body : text;
+      bodyEl.lang = original ? from : to;
+      note.textContent = '🌐 ' + t('tr.from.' + from) + ' · ';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'link-btn';
+      toggle.textContent = original ? t('tr.showTranslation') : t('tr.showOriginal');
+      toggle.onclick = () => { if (original) showOriginal.delete(p.id); else showOriginal.add(p.id); draw(); };
+      box.append(note, toggle);
     };
+    draw();
+    if (!trCache.has(key)) {
+      fetchTranslation(p.id, to).then(() => {
+        if (!li.isConnected) return;
+        if (trCache.get(key) === null) setupTranslate(p, li); else draw();
+      });
+    }
   }
 
   function renderPost(p, isReply = false) {

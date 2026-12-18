@@ -13,6 +13,8 @@ A campus message board where every post chooses **how its author is identified**
 
 Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam is limited with rate limits, a honeypot field, community reports, and a moderator delete.
 
+Posts live on five **boards**: 🏛 Campus, 📚 Study, 🛏 Dorms, 🛒 Market and 🎉 Clubs & events, with a tab and a counter for each.
+
 Anyone can **reply** to a post, and each reply again picks its own identity level (so an anonymous question can get a verified answer that readers can tip).
 
 The interface is available in **English, Русский and Қазақша** (switch in the top-right corner; the browser language is picked by default).
@@ -73,14 +75,16 @@ The interface is available in **English, Русский and Қазақша** (sw
   - `ZCASHME_CLIENT_ID`: client ID registered with ZcashMe for redirect URI `http://localhost:3000/callback`. Without it, the "Sign in with ZcashMe" button is disabled.
   - `DEMO_LOGIN=1`: enables a **demo account** so judges can try the verified flow without a ZcashMe client. Demo posts are always labelled **"DEMO (not verified)"**, never with the verified badge.
   - `ADMIN_TOKEN`: moderator token for deleting posts.
+  - `SEED_TIP_ADDRESS` (optional): **your own** shielded address, used for tip buttons on demo posts.
 - **Commands to run the project:**
   ```
   npm start
   ```
   Open http://localhost:3000
+- **Demo content (optional):** `npm run seed` fills an empty board with 12 made-up posts and 13 replies in Kazakh, Russian and English (`npm run seed -- --reset` replaces everything). Demo "verified" authors use the DEMO label, never the verified badge. Tip buttons appear only if you set `SEED_TIP_ADDRESS` to your own address: the app never invents addresses, because ZEC sent to an address nobody owns would be lost.
 
 ## 6. Testing
-- **Automated tests** (28 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies and the database upgrade):
+- **Automated tests** (30 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content and the database upgrade):
   ```
   npm test
   ```
@@ -93,8 +97,9 @@ The interface is available in **English, Русский and Қазақша** (sw
   5. With `ZCASHME_CLIENT_ID`: "Sign in with ZcashMe" → pay 0.002 ZEC → enter code → post shows **✅ Verified Zcash** with your ZcashMe name.
   6. Report a post from 3 different browsers → it disappears.
   7. Click "💬 Reply" under a post, pick Pseudonym, send → the reply appears under the post with its own badge.
-  8. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
-- **Expected results:** as described in each step; `npm test` prints `pass 28, fail 0`.
+  8. Click the 🛒 Market tab → only market posts are shown; posting while another board is selected in the form jumps to that board.
+  9. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
+- **Expected results:** as described in each step; `npm test` prints `pass 30, fail 0`.
 
 ## 7. Project Limitations
 - **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts. Replies are one level deep (a reply to a reply goes under the original post). Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.

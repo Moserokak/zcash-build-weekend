@@ -177,6 +177,13 @@
     const li = $('post-tpl').content.firstElementChild.cloneNode(true);
     const badge = li.querySelector('.badge');
     const author = li.querySelector('.author');
+    const tag = li.querySelector('.board-tag');
+    if (isReply) {
+      tag.remove();
+    } else {
+      tag.textContent = `${boardIcon(p.board)} ${t('board.' + (p.board || 'campus'))}`;
+      tag.classList.add('tab-' + (p.board || 'campus'));
+    }
     if (BADGE_CLASS[p.identity]) {
       badge.textContent = t('badge.' + p.identity);
       badge.classList.add(BADGE_CLASS[p.identity]);
@@ -226,15 +233,75 @@
     return li;
   }
 
+  // ---------- boards
+  // Keep the ids in sync with BOARDS in src/validate.js.
+  const BOARDS = [
+    { id: 'campus', icon: '🏛' },
+    { id: 'study', icon: '📚' },
+    { id: 'dorms', icon: '🛏' },
+    { id: 'market', icon: '🛒' },
+    { id: 'clubs', icon: '🎉' },
+  ];
+  const boardIcon = (id) => (BOARDS.find((b) => b.id === id) || BOARDS[0]).icon;
+  let currentBoard = null; // null = all boards
+  let composeBoard = 'campus';
+  let boardCounts = {};
+  let feedSeq = 0;
+
+  function renderBoardTabs() {
+    const nav = $('board-tabs');
+    nav.textContent = '';
+    nav.setAttribute('aria-label', t('boards.label'));
+    const total = Object.values(boardCounts).reduce((a, b) => a + b, 0);
+    for (const b of [{ id: null, icon: '✦' }, ...BOARDS]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab tab-' + (b.id || 'all');
+      btn.setAttribute('aria-pressed', String(currentBoard === b.id));
+      const n = b.id ? boardCounts[b.id] || 0 : total;
+      const label = document.createElement('span');
+      label.textContent = `${b.icon} ${t('board.' + (b.id || 'all'))}`;
+      const count = document.createElement('span');
+      count.className = 'tab-count';
+      count.textContent = String(n);
+      btn.append(label, count);
+      btn.onclick = () => {
+        currentBoard = b.id;
+        if (b.id) { composeBoard = b.id; renderBoardPick(); }
+        loadFeed();
+      };
+      nav.append(btn);
+    }
+  }
+
+  function renderBoardPick() {
+    const box = $('board-pick');
+    box.textContent = '';
+    for (const b of BOARDS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip tab-' + b.id;
+      btn.setAttribute('aria-pressed', String(composeBoard === b.id));
+      btn.textContent = `${b.icon} ${t('board.' + b.id)}`;
+      btn.onclick = () => { composeBoard = b.id; renderBoardPick(); };
+      box.append(btn);
+    }
+  }
+
   async function loadFeed(auto = false) {
     // Don't redraw under someone who is typing a reply.
     if (auto && document.activeElement && document.activeElement.closest('.reply-form')) return;
+    const seq = ++feedSeq; // only the newest request may draw (tabs can be clicked while loading)
     try {
-      const { posts } = await api('/api/posts');
+      const data = await api('/api/posts' + (currentBoard ? `?board=${encodeURIComponent(currentBoard)}` : ''));
+      if (seq !== feedSeq) return;
+      boardCounts = data.boardCounts || {};
+      renderBoardTabs();
       const feed = $('feed');
       feed.textContent = '';
-      posts.forEach((p) => feed.append(renderPost(p)));
-      $('empty').hidden = posts.length > 0;
+      data.posts.forEach((p) => feed.append(renderPost(p)));
+      $('empty').textContent = t(currentBoard ? 'feed.emptyBoard' : 'feed.empty');
+      $('empty').hidden = data.posts.length > 0;
     } catch (e) { flash(t('feed.loadFailed', { msg: e.message }), 'error'); }
   }
 
@@ -285,7 +352,7 @@
   // ---------- compose
   async function publish() {
     $('compose-error').textContent = '';
-    const payload = { body: $('body').value, identity: identity(), website: $('website').value };
+    const payload = { body: $('body').value, identity: identity(), website: $('website').value, board: composeBoard };
     if (payload.identity === 'pseudonym') {
       payload.pseudonym = $('pseudonym').value;
       payload.tipAddress = $('tip-address').value.trim();
@@ -300,8 +367,9 @@
       const { post } = await api('/api/posts', { method: 'POST', body: JSON.stringify(payload) });
       $('body').value = '';
       $('count').textContent = '0';
-      $('feed').prepend(renderPost(post));
-      $('empty').hidden = true;
+      // Show the new post where it lives (and refresh the board counters).
+      if (currentBoard && currentBoard !== post.board) currentBoard = post.board;
+      await loadFeed();
     } catch (e) {
       $('compose-error').textContent = e.message;
     } finally {
@@ -312,6 +380,7 @@
   // Re-draw everything built in JS when the language changes.
   function onLangChange() {
     renderLangSwitch();
+    renderBoardPick();
     renderAccount();
     onIdentityChange();
     renderTipTitle();
@@ -326,6 +395,7 @@
     I.apply();
     renderLangSwitch();
     I.onChange(onLangChange);
+    renderBoardPick();
 
     const params = new URLSearchParams(location.search);
     if (params.get('error')) flash(I.serverError(params.get('error')), 'error');

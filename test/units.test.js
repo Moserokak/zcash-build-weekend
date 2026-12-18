@@ -81,7 +81,35 @@ test('old databases get the replies column on open', async () => {
   const reply = db.createPost({ body: 'new reply', identityType: 'anonymous', parentId: 1 });
   assert.equal(reply.parent_id, 1);
   assert.deepEqual(db.listPosts().map((p) => p.body), ['old post']);
+  assert.equal(db.listPosts()[0].board, 'campus', 'old posts land on the general board');
   assert.equal(db.listReplies(1).length, 1);
   db.close();
   rmSync(dir, { recursive: true, force: true });
+});
+
+test('demo seed: valid content, honest identities, no invented tip addresses', async () => {
+  const { seed, DEMO_POSTS } = await import('../scripts/demo-content.js');
+  const { BOARDS } = await import('../src/validate.js');
+  const db = openDb(':memory:');
+  const n = seed(db);
+  const rows = db.raw.prepare('SELECT * FROM posts').all();
+  assert.equal(rows.length, n);
+  assert.ok(n >= 20);
+  for (const r of rows) {
+    assert.ok(cleanBody(r.body).ok, r.body);
+    if (r.identity_type === 'pseudonym') assert.ok(cleanPseudonym(r.display_name).ok, r.display_name);
+    assert.notEqual(r.identity_type, 'zcashme', 'seed never fakes a verified author');
+    assert.equal(r.tip_address, null);
+    assert.equal(r.author_address, null);
+    assert.ok(BOARDS.includes(r.board));
+  }
+  for (const b of BOARDS) assert.ok(DEMO_POSTS.some((p) => p.board === b), `board ${b} has demo posts`);
+  const listed = db.listPosts();
+  assert.equal(listed.length, DEMO_POSTS.length);
+  assert.ok(listed[0].created_at > listed.at(-1).created_at, 'newest first');
+
+  const db2 = openDb(':memory:');
+  seed(db2, { tipAddress: unifiedMain });
+  assert.ok(db2.raw.prepare('SELECT COUNT(*) AS n FROM posts WHERE tip_address = ?').get(unifiedMain).n > 0);
+  db.close(); db2.close();
 });

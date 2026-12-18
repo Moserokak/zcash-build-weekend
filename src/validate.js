@@ -28,6 +28,14 @@ export function cleanPseudonym(name) {
   return { ok: true, value: v };
 }
 
+/** Board (section) of the noticeboard. Keep in sync with BOARDS in public/app.js. */
+export const BOARDS = ['campus', 'study', 'dorms', 'market', 'clubs'];
+export function cleanBoard(board) {
+  if (board === undefined || board === null || board === '') return { ok: true, value: 'campus' };
+  if (!BOARDS.includes(board)) return { ok: false, error: 'Unknown board' };
+  return { ok: true, value: board };
+}
+
 /** Optional tip address for pseudonymous posts: must be a valid *shielded* address. */
 export async function cleanTipAddress(addr) {
   if (addr === undefined || addr === null || addr === '') return { ok: true, value: null };

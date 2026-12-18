@@ -258,3 +258,21 @@ test('page, fonts and QR library are served locally (no third-party scripts, sty
   assert.equal(font.headers.get('content-type'), 'font/woff2');
   assert.equal((await c('/vendor/qrcode.js')).status, 200);
 });
+
+test('boards: posts go to a board, the feed can be filtered, replies stay on their post\'s board', async () => {
+  const c = client();
+  const m = (await c('/api/posts', { method: 'POST', body: { body: 'Selling a desk lamp', identity: 'anonymous', board: 'market' } })).json.post;
+  assert.equal(m.board, 'market');
+  const g = (await c('/api/posts', { method: 'POST', body: { body: 'No board given', identity: 'anonymous' } })).json.post;
+  assert.equal(g.board, 'campus', 'default board');
+  assert.equal((await c('/api/posts', { method: 'POST', body: { body: 'x', identity: 'anonymous', board: 'secret' } })).status, 400);
+  const r = (await c('/api/posts', { method: 'POST', body: { body: 'How much?', identity: 'anonymous', parentId: m.id, board: 'clubs' } })).json.post;
+  assert.equal(r.board, 'market', 'reply ignores board and follows its post');
+
+  const market = (await c('/api/posts?board=market')).json;
+  assert.ok(market.posts.every((p) => p.board === 'market'));
+  assert.ok(market.posts.some((p) => p.id === m.id));
+  assert.ok(market.boardCounts.market >= 1);
+  const all = (await c('/api/posts?board=nonsense')).json.posts;
+  assert.ok(all.some((p) => p.id === g.id) && all.some((p) => p.id === m.id), 'unknown board = all');
+});

@@ -11,7 +11,7 @@ import { openDb, MAX_REPLIES } from './src/db.js';
 import { createOidcClient } from './src/oidc.js';
 import { createSessionStore } from './src/sessions.js';
 import { createRateLimiter } from './src/ratelimit.js';
-import { cleanBody, cleanPseudonym, cleanTipAddress, cleanPictureUrl, ZcashUtils } from './src/validate.js';
+import { cleanBody, cleanPseudonym, cleanTipAddress, cleanPictureUrl, cleanBoard, BOARDS, ZcashUtils } from './src/validate.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC_DIR = join(ROOT, 'public');
@@ -49,6 +49,7 @@ export function publicPost(row) {
     tipAddress: row.author_address || row.tip_address || null,
     tipAddressVerified: Boolean(row.author_address),
     parentId: row.parent_id ?? null,
+    board: row.board || 'campus',
   };
 }
 
@@ -97,16 +98,23 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     if (!rl.allowed) return send(res, 429, { error: `Too many posts. Try again in ${rl.retryAfterSec}s.` }, { 'retry-after': String(rl.retryAfterSec) });
 
     // Replies are one level deep: a reply to a reply is attached to the original post.
+    // A reply always lives on the board of its post.
     let parentId = null;
+    let board;
     if (input.parentId !== undefined && input.parentId !== null) {
       const parent = Number.isSafeInteger(input.parentId) ? db.getPost(input.parentId) : null;
       if (!parent || parent.hidden) return send(res, 404, { error: 'Post not found' });
       parentId = parent.parent_id ?? parent.id;
       if (db.countReplies(parentId) >= MAX_REPLIES) return send(res, 400, { error: 'This post has too many replies' });
+      board = parent.board;
+    } else {
+      const b = cleanBoard(input.board);
+      if (!b.ok) return send(res, 400, { error: b.error });
+      board = b.value;
     }
 
     const identity = input.identity;
-    const p = { body: body.value, identityType: identity, parentId };
+    const p = { body: body.value, identityType: identity, parentId, board };
     if (identity === 'anonymous') {
       // Nothing about the author is stored, even when signed in.
     } else if (identity === 'pseudonym') {
@@ -134,9 +142,11 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
   function listPosts(req, res, url) {
     const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 100);
-    const posts = db.listPosts({ before, limit })
+    const boardParam = url.searchParams.get('board');
+    const board = boardParam && BOARDS.includes(boardParam) ? boardParam : null; // unknown/empty = all boards
+    const posts = db.listPosts({ before, limit, board })
       .map((row) => ({ ...publicPost(row), replies: db.listReplies(row.id).map(publicPost) }));
-    return send(res, 200, { posts });
+    return send(res, 200, { posts, boardCounts: db.boardCounts() });
   }
 
   async function reportPost(req, res, id) {

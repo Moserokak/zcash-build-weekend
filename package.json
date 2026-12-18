@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --env-file-if-exists=.env --watch server.js",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "seed": "node --env-file-if-exists=.env scripts/demo-content.js"
   },
   "engines": {
     "node": ">=22.13"

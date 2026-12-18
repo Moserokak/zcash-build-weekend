@@ -40,13 +40,19 @@ export function openDb(path = ':memory:') {
   // Upgrade databases created before replies existed.
   if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'parent_id'))
     db.exec('ALTER TABLE posts ADD COLUMN parent_id INTEGER REFERENCES posts(id) ON DELETE CASCADE');
+  // Upgrade databases created before boards existed: old posts go to the general "campus" board.
+  if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'board'))
+    db.exec("ALTER TABLE posts ADD COLUMN board TEXT NOT NULL DEFAULT 'campus'");
   db.exec(INDEXES);
 
   const q = {
     insert: db.prepare(`INSERT INTO posts
-      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address, parent_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-    list: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND parent_id IS NULL AND id < ? ORDER BY id DESC LIMIT ?`),
+      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address, parent_id, board)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    // board = NULL means "all boards"
+    list: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND parent_id IS NULL AND id < :before
+      AND (:board IS NULL OR board = :board) ORDER BY id DESC LIMIT :limit`),
+    boardCounts: db.prepare(`SELECT board, COUNT(*) AS n FROM posts WHERE hidden = 0 AND parent_id IS NULL GROUP BY board`),
     replies: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND parent_id = ? ORDER BY id ASC LIMIT ?`),
     countReplies: db.prepare(`SELECT COUNT(*) AS n FROM posts WHERE parent_id = ?`),
     get: db.prepare(`SELECT * FROM posts WHERE id = ?`),
@@ -59,12 +65,15 @@ export function openDb(path = ':memory:') {
   return {
     raw: db,
     createPost(p) {
-      const r = q.insert.run(Date.now(), p.body, p.identityType, p.displayName ?? null, p.username ?? null,
-        p.picture ?? null, p.authorAddress ?? null, p.tipAddress ?? null, p.parentId ?? null);
+      // createdAt is only passed by the demo seed script; the API always uses "now".
+      const r = q.insert.run(p.createdAt ?? Date.now(), p.body, p.identityType, p.displayName ?? null, p.username ?? null,
+        p.picture ?? null, p.authorAddress ?? null, p.tipAddress ?? null, p.parentId ?? null, p.board ?? 'campus');
       return this.getPost(Number(r.lastInsertRowid));
     },
     getPost(id) { return q.get.get(id) ?? null; },
-    listPosts({ before = Number.MAX_SAFE_INTEGER, limit = 50 } = {}) { return q.list.all(before, limit); },
+    listPosts({ before = Number.MAX_SAFE_INTEGER, limit = 50, board = null } = {}) { return q.list.all({ before, limit, board }); },
+    /** Number of visible posts per board, e.g. {study: 3, market: 1}. */
+    boardCounts() { return Object.fromEntries(q.boardCounts.all().map((r) => [r.board, r.n])); },
     /** Visible replies of a post, oldest first. */
     listReplies(postId, limit = MAX_REPLIES) { return q.replies.all(postId, limit); },
     /** All replies ever added, hidden ones too (used for the per-post cap). */

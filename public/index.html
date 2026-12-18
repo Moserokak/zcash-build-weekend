@@ -31,6 +31,11 @@
     <textarea id="body" rows="4" maxlength="1000" placeholder="What's happening on campus?" data-i18n-ph="compose.placeholder"></textarea>
     <div class="counter muted"><span id="count">0</span> / 1000</div>
 
+    <fieldset class="board-pick">
+      <legend data-i18n="compose.board">Board</legend>
+      <div id="board-pick" class="chips"></div>
+    </fieldset>
+
     <fieldset class="identities">
       <legend data-i18n="compose.postAs">Post as</legend>
       <label class="identity">
@@ -76,6 +81,7 @@
       <h2 id="feed-title" data-i18n="feed.title">Latest posts</h2>
       <button id="refresh" class="ghost" data-i18n="refresh">Refresh</button>
     </div>
+    <nav id="board-tabs" class="board-tabs" aria-label="Boards"></nav>
     <ol id="feed" class="feed"></ol>
     <p id="empty" class="muted" hidden data-i18n="feed.empty">No posts yet. Be the first!</p>
   </section>
@@ -100,6 +106,7 @@
 <template id="post-tpl">
   <li class="post card">
     <div class="post-head">
+      <span class="board-tag"></span>
       <img class="avatar" alt="" hidden>
       <span class="badge"></span>
       <span class="author"></span>

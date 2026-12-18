@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Campus Board · say it your way</title>
-<!-- Fonts (OFL): Unbounded + Onest, pinned versions; both include Kazakh Cyrillic letters. -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5.3.1/index.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/onest@5.3.2/index.css">
+<!-- Everything is served from this server: no third-party requests. -->
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -129,8 +128,8 @@
   <span data-i18n="footer.built">Built for Zcash Build Weekend 2026 · Category II ·</span> <a href="tests.html" data-i18n="footer.tests">zcash-utils tests</a>
 </footer>
 
-<!-- QR library (MIT, kazuhikoarase/qrcode-generator), pinned version. -->
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<!-- QR library (MIT, kazuhikoarase/qrcode-generator 1.4.4 from npm, checksum verified). -->
+<script src="vendor/qrcode.js"></script>
 <script src="zcash-utils.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>

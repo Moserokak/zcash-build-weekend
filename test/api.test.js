@@ -246,3 +246,15 @@ test('a reported reply disappears but its post stays', async () => {
   assert.ok(listed, 'post still listed');
   assert.equal(listed.replies.length, 0);
 });
+
+test('page, fonts and QR library are served locally (no third-party scripts, styles or fonts)', async () => {
+  const c = client();
+  const page = await c('/');
+  const csp = page.headers.get('content-security-policy');
+  for (const d of ['script-src', 'style-src', 'font-src'])
+    assert.match(csp, new RegExp(`${d} 'self';`), `${d} allows only this server`);
+  const font = await c('/fonts/onest-cyrillic-ext-wght-normal.woff2');
+  assert.equal(font.status, 200);
+  assert.equal(font.headers.get('content-type'), 'font/woff2');
+  assert.equal((await c('/vendor/qrcode.js')).status, 200);
+});

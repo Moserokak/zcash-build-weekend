@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS posts (
   author_address TEXT,            -- verified unified address (from ZcashMe), used for tips
   tip_address    TEXT,            -- self-declared shielded address (pseudonym only, NOT verified)
   reports        INTEGER NOT NULL DEFAULT 0,
-  hidden         INTEGER NOT NULL DEFAULT 0
+  hidden         INTEGER NOT NULL DEFAULT 0,
+  parent_id      INTEGER REFERENCES posts(id) ON DELETE CASCADE  -- set for replies (one level deep)
 );
 CREATE TABLE IF NOT EXISTS reports (
   post_id     INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -26,18 +27,28 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 CREATE INDEX IF NOT EXISTS posts_visible ON posts (hidden, id DESC);
 `;
+// Runs after the upgrade below, so parent_id exists in new and old databases alike.
+const INDEXES = `CREATE INDEX IF NOT EXISTS posts_replies ON posts (parent_id, id);`;
+
+export const MAX_REPLIES = 200; // per post
 
 export function openDb(path = ':memory:') {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  // Upgrade databases created before replies existed.
+  if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'parent_id'))
+    db.exec('ALTER TABLE posts ADD COLUMN parent_id INTEGER REFERENCES posts(id) ON DELETE CASCADE');
+  db.exec(INDEXES);
 
   const q = {
     insert: db.prepare(`INSERT INTO posts
-      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-    list: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND id < ? ORDER BY id DESC LIMIT ?`),
+      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address, parent_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    list: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND parent_id IS NULL AND id < ? ORDER BY id DESC LIMIT ?`),
+    replies: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND parent_id = ? ORDER BY id ASC LIMIT ?`),
+    countReplies: db.prepare(`SELECT COUNT(*) AS n FROM posts WHERE parent_id = ?`),
     get: db.prepare(`SELECT * FROM posts WHERE id = ?`),
     addReport: db.prepare(`INSERT OR IGNORE INTO reports (post_id, reporter, created_at) VALUES (?, ?, ?)`),
     countReports: db.prepare(`SELECT COUNT(*) AS n FROM reports WHERE post_id = ?`),
@@ -49,11 +60,15 @@ export function openDb(path = ':memory:') {
     raw: db,
     createPost(p) {
       const r = q.insert.run(Date.now(), p.body, p.identityType, p.displayName ?? null, p.username ?? null,
-        p.picture ?? null, p.authorAddress ?? null, p.tipAddress ?? null);
+        p.picture ?? null, p.authorAddress ?? null, p.tipAddress ?? null, p.parentId ?? null);
       return this.getPost(Number(r.lastInsertRowid));
     },
     getPost(id) { return q.get.get(id) ?? null; },
     listPosts({ before = Number.MAX_SAFE_INTEGER, limit = 50 } = {}) { return q.list.all(before, limit); },
+    /** Visible replies of a post, oldest first. */
+    listReplies(postId, limit = MAX_REPLIES) { return q.replies.all(postId, limit); },
+    /** All replies ever added, hidden ones too (used for the per-post cap). */
+    countReplies(postId) { return q.countReplies.get(postId).n; },
     /** Returns {added, reports, hidden}. One report per reporter per post. */
     report(postId, reporter, threshold) {
       const added = q.addReport.run(postId, reporter, Date.now()).changes > 0;

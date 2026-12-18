@@ -63,3 +63,25 @@ test('reports: one per reporter, hidden at threshold', () => {
   assert.equal(db.listPosts().length, 0);
   db.close();
 });
+
+test('old databases get the replies column on open', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'cb-'));
+  const file = join(dir, 'old.db');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, body TEXT NOT NULL,
+    identity_type TEXT NOT NULL, display_name TEXT, username TEXT, picture TEXT, author_address TEXT, tip_address TEXT,
+    reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO posts (created_at, body, identity_type) VALUES (1, 'old post', 'anonymous');`);
+  old.close();
+  const db = openDb(file);
+  const reply = db.createPost({ body: 'new reply', identityType: 'anonymous', parentId: 1 });
+  assert.equal(reply.parent_id, 1);
+  assert.deepEqual(db.listPosts().map((p) => p.body), ['old post']);
+  assert.equal(db.listReplies(1).length, 1);
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});

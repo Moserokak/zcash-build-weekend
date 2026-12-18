@@ -64,3 +64,12 @@ footer a { color: inherit; }
 .lang-switch { display:flex; gap:4px; }
 .lang-switch .lang { padding:5px 9px; font-size:12px; }
 .lang-switch .lang[aria-pressed="true"] { background:var(--fg); color:#fff; border-color:var(--fg); }
+.replies { list-style:none; margin:10px 0 0; padding:0 0 0 14px; border-left:2px solid var(--line); display:grid; gap:10px; }
+.replies:empty { display:none; }
+.replies .post { border:0; padding:4px 0; border-radius:0; }
+.replies .post-body { margin:6px 0; }
+.reply-form { margin-top:10px; display:grid; gap:6px; }
+.reply-row { margin-top:0; justify-content:flex-start; flex-wrap:wrap; }
+.reply-row select, .reply-row input { width:auto; padding:7px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; }
+.reply-row input { flex:1; min-width:140px; }
+.reply-row .reply-send { margin-left:auto; padding:7px 14px; }

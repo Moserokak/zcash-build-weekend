@@ -106,7 +106,18 @@
     <p class="post-body"></p>
     <div class="post-actions">
       <button class="tip-btn ghost" hidden>💛 Tip</button>
+      <button class="reply-btn ghost" aria-expanded="false">💬 Reply</button>
       <button class="report-btn ghost">⚑ Report</button>
+    </div>
+    <ol class="replies"></ol>
+    <div class="reply-form" hidden>
+      <textarea class="reply-body" rows="2" maxlength="1000"></textarea>
+      <div class="row reply-row">
+        <select class="reply-identity"></select>
+        <input class="reply-nick" maxlength="32" hidden>
+        <button class="reply-send">Reply</button>
+      </div>
+      <div class="error reply-error" role="alert"></div>
     </div>
   </li>
 </template>

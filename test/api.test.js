@@ -208,3 +208,41 @@ test('static files cannot escape public/', async () => {
   const ok = await fetch(base + '/');
   assert.match(ok.headers.get('content-security-policy'), /default-src 'self'/);
 });
+
+test('replies: each reply picks its own identity and is listed under its post', async () => {
+  const c = client();
+  const post = (await c('/api/posts', { method: 'POST', body: { body: 'Who has the calculus notes?', identity: 'anonymous' } })).json.post;
+  const r1 = await c('/api/posts', { method: 'POST', body: { body: 'I do!', identity: 'pseudonym', pseudonym: 'math_cat', parentId: post.id } });
+  assert.equal(r1.status, 201);
+  assert.equal(r1.json.post.parentId, post.id);
+  const r2 = await c('/api/posts', { method: 'POST', body: { body: 'Me too', identity: 'anonymous', parentId: post.id } });
+  // A reply to a reply goes under the original post (one level deep).
+  const r3 = await c('/api/posts', { method: 'POST', body: { body: 'Thanks', identity: 'anonymous', parentId: r1.json.post.id } });
+  assert.equal(r3.json.post.parentId, post.id);
+
+  const list = (await c('/api/posts')).json.posts;
+  assert.ok(!list.some((p) => p.id === r1.json.post.id), 'replies are not top-level posts');
+  const listed = list.find((p) => p.id === post.id);
+  assert.deepEqual(listed.replies.map((x) => x.id), [r1.json.post.id, r2.json.post.id, r3.json.post.id]);
+  assert.equal(listed.replies[0].displayName, 'math_cat');
+  assert.equal(listed.replies[1].displayName, null);
+});
+
+test('replies to missing or hidden posts are rejected', async () => {
+  const c = client();
+  assert.equal((await c('/api/posts', { method: 'POST', body: { body: 'hi', identity: 'anonymous', parentId: 999999 } })).status, 404);
+  assert.equal((await c('/api/posts', { method: 'POST', body: { body: 'hi', identity: 'anonymous', parentId: '1' } })).status, 404);
+  const p = (await c('/api/posts', { method: 'POST', body: { body: 'to hide', identity: 'anonymous' } })).json.post;
+  await c(`/api/posts/${p.id}`, { method: 'DELETE', headers: { authorization: 'Bearer admin-secret' } });
+  assert.equal((await c('/api/posts', { method: 'POST', body: { body: 'hi', identity: 'anonymous', parentId: p.id } })).status, 404);
+});
+
+test('a reported reply disappears but its post stays', async () => {
+  const c = client();
+  const post = (await c('/api/posts', { method: 'POST', body: { body: 'Club fair on Friday', identity: 'anonymous' } })).json.post;
+  const reply = (await c('/api/posts', { method: 'POST', body: { body: 'spam reply', identity: 'anonymous', parentId: post.id } })).json.post;
+  for (const r of [client(), client()]) await r(`/api/posts/${reply.id}/report`, { method: 'POST', body: {} });
+  const listed = (await c('/api/posts')).json.posts.find((p) => p.id === post.id);
+  assert.ok(listed, 'post still listed');
+  assert.equal(listed.replies.length, 0);
+});

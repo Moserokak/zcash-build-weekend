@@ -114,7 +114,66 @@
   // ---------- feed
   const BADGE_CLASS = { anonymous: 'b-anon', pseudonym: 'b-pseudo', zcashme: 'b-verified', demo: 'b-demo' };
 
-  function renderPost(p) {
+  // Reply drafts survive feed refreshes and language switches: postId -> {open, text, identity, nick}
+  const drafts = new Map();
+
+  function setupReplyForm(p, replyBtn, form, repliesEl) {
+    const d = drafts.get(p.id) || { open: false, text: '', identity: 'anonymous', nick: '' };
+    drafts.set(p.id, d);
+    const body = form.querySelector('.reply-body');
+    const sel = form.querySelector('.reply-identity');
+    const nick = form.querySelector('.reply-nick');
+    const sendBtn = form.querySelector('.reply-send');
+    const err = form.querySelector('.reply-error');
+
+    replyBtn.textContent = t('post.reply') + (p.replies && p.replies.length ? ` · ${p.replies.length}` : '');
+    body.placeholder = t('reply.placeholder');
+    nick.placeholder = t('reply.nick');
+    sendBtn.textContent = t('reply.send');
+    sel.setAttribute('aria-label', t('reply.as'));
+    for (const id of ['anonymous', 'pseudonym', 'zcashme']) {
+      const o = document.createElement('option');
+      o.value = id;
+      const locked = id === 'zcashme' && !me.user;
+      o.textContent = locked ? t('reply.verifiedNeedsSignIn') : t('badge.' + id);
+      o.disabled = locked;
+      sel.append(o);
+    }
+    if (d.identity === 'zcashme' && !me.user) d.identity = 'anonymous';
+    sel.value = d.identity;
+    body.value = d.text;
+    nick.value = d.nick;
+
+    const sync = () => { d.text = body.value; d.identity = sel.value; d.nick = nick.value; nick.hidden = sel.value !== 'pseudonym'; };
+    const setOpen = (open) => { d.open = open; form.hidden = !open; replyBtn.setAttribute('aria-expanded', String(open)); };
+    sync();
+    setOpen(d.open);
+    body.oninput = sync;
+    sel.onchange = sync;
+    nick.oninput = sync;
+    replyBtn.onclick = () => { setOpen(!d.open); if (d.open) body.focus(); };
+
+    sendBtn.onclick = async () => {
+      err.textContent = '';
+      const payload = { body: body.value, identity: sel.value, parentId: p.id };
+      if (sel.value === 'pseudonym') payload.pseudonym = nick.value;
+      sendBtn.disabled = true;
+      try {
+        const { post } = await api('/api/posts', { method: 'POST', body: JSON.stringify(payload) });
+        repliesEl.append(renderPost(post, true));
+        replyBtn.textContent = t('post.reply') + ` · ${repliesEl.children.length}`;
+        body.value = '';
+        sync();
+        setOpen(false);
+      } catch (e) {
+        err.textContent = e.message;
+      } finally {
+        sendBtn.disabled = false;
+      }
+    };
+  }
+
+  function renderPost(p, isReply = false) {
     const li = $('post-tpl').content.firstElementChild.cloneNode(true);
     const badge = li.querySelector('.badge');
     const author = li.querySelector('.author');
@@ -151,10 +210,25 @@
         if (r.hidden) li.remove();
       } catch (e) { flash(e.message, 'error'); }
     };
+
+    const replyBtn = li.querySelector('.reply-btn');
+    const repliesEl = li.querySelector('.replies');
+    const form = li.querySelector('.reply-form');
+    if (isReply) {
+      li.classList.add('reply');
+      replyBtn.remove();
+      repliesEl.remove();
+      form.remove();
+    } else {
+      (p.replies || []).forEach((r) => repliesEl.append(renderPost(r, true)));
+      setupReplyForm(p, replyBtn, form, repliesEl);
+    }
     return li;
   }
 
-  async function loadFeed() {
+  async function loadFeed(auto = false) {
+    // Don't redraw under someone who is typing a reply.
+    if (auto && document.activeElement && document.activeElement.closest('.reply-form')) return;
     try {
       const { posts } = await api('/api/posts');
       const feed = $('feed');
@@ -266,10 +340,10 @@
     document.querySelectorAll('input[name="identity"]').forEach((r) => r.addEventListener('change', onIdentityChange));
     $('body').addEventListener('input', () => { $('count').textContent = $('body').value.length; });
     $('publish').addEventListener('click', publish);
-    $('refresh').addEventListener('click', loadFeed);
+    $('refresh').addEventListener('click', () => loadFeed());
     $('tip-amount').addEventListener('input', updateTip);
     await loadFeed();
-    setInterval(loadFeed, 30000);
+    setInterval(() => loadFeed(true), 30000);
   }
 
   init();

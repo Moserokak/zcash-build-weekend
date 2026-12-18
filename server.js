@@ -7,7 +7,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-import { openDb } from './src/db.js';
+import { openDb, MAX_REPLIES } from './src/db.js';
 import { createOidcClient } from './src/oidc.js';
 import { createSessionStore } from './src/sessions.js';
 import { createRateLimiter } from './src/ratelimit.js';
@@ -48,6 +48,7 @@ export function publicPost(row) {
     picture: verified ? row.picture : null,
     tipAddress: row.author_address || row.tip_address || null,
     tipAddressVerified: Boolean(row.author_address),
+    parentId: row.parent_id ?? null,
   };
 }
 
@@ -95,8 +96,17 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     const rl = postLimiter.hit(clientIp(req));
     if (!rl.allowed) return send(res, 429, { error: `Too many posts. Try again in ${rl.retryAfterSec}s.` }, { 'retry-after': String(rl.retryAfterSec) });
 
+    // Replies are one level deep: a reply to a reply is attached to the original post.
+    let parentId = null;
+    if (input.parentId !== undefined && input.parentId !== null) {
+      const parent = Number.isSafeInteger(input.parentId) ? db.getPost(input.parentId) : null;
+      if (!parent || parent.hidden) return send(res, 404, { error: 'Post not found' });
+      parentId = parent.parent_id ?? parent.id;
+      if (db.countReplies(parentId) >= MAX_REPLIES) return send(res, 400, { error: 'This post has too many replies' });
+    }
+
     const identity = input.identity;
-    const p = { body: body.value, identityType: identity };
+    const p = { body: body.value, identityType: identity, parentId };
     if (identity === 'anonymous') {
       // Nothing about the author is stored, even when signed in.
     } else if (identity === 'pseudonym') {
@@ -124,7 +134,9 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
   function listPosts(req, res, url) {
     const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 100);
-    return send(res, 200, { posts: db.listPosts({ before, limit }).map(publicPost) });
+    const posts = db.listPosts({ before, limit })
+      .map((row) => ({ ...publicPost(row), replies: db.listReplies(row.id).map(publicPost) }));
+    return send(res, 200, { posts });
   }
 
   async function reportPost(req, res, id) {

@@ -13,6 +13,8 @@ A campus message board where every post chooses **how its author is identified**
 
 Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam is limited with rate limits, a honeypot field, community reports, and a moderator delete.
 
+The interface is available in **English, Русский and Қазақша** (switch in the top-right corner; the browser language is picked by default).
+
 ## 1. Team
 - Name: Moserokak (GitHub: Moserokak)
 - Role: Everything: idea, backend, frontend, Zcash integration, demo
@@ -75,7 +77,7 @@ Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam i
   Open http://localhost:3000
 
 ## 6. Testing
-- **Automated tests** (20 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe):
+- **Automated tests** (23 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe and checks that all three languages have every phrase):
   ```
   npm test
   ```
@@ -87,10 +89,11 @@ Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam i
   4. With `DEMO_LOGIN=1`: "Use demo account" → post as Verified → badge shows **DEMO (not verified)**.
   5. With `ZCASHME_CLIENT_ID`: "Sign in with ZcashMe" → pay 0.002 ZEC → enter code → post shows **✅ Verified Zcash** with your ZcashMe name.
   6. Report a post from 3 different browsers → it disappears.
-- **Expected results:** as described in each step; `npm test` prints `pass 20, fail 0`.
+  7. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
+- **Expected results:** as described in each step; `npm test` prints `pass 23, fail 0`.
 
 ## 7. Project Limitations
-- **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts, no replies yet. UI is English only (Kazakh/Russian planned).
+- **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts, no replies yet. Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.
 - **Known issues:** sessions are in memory, so restarting the server signs everyone out. Rate limiting is per IP, so users behind one NAT (campus wifi) share a limit.
 - **Security notes:** prototype, not audited. Never enable `DEMO_LOGIN` in production. Put it behind HTTPS (`BASE_URL=https://…` enables `Secure` cookies).
 

@@ -60,3 +60,7 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .warning { background:#fff7e0; padding:8px 10px; border-radius:8px; margin:0; font-size:13px; }
 footer { padding: 30px 18px 40px; }
 footer a { color: inherit; }
+.top-right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.lang-switch { display:flex; gap:4px; }
+.lang-switch .lang { padding:5px 9px; font-size:12px; }
+.lang-switch .lang[aria-pressed="true"] { background:var(--fg); color:#fff; border-color:var(--fg); }

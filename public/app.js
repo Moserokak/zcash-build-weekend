@@ -2,26 +2,25 @@
 (function () {
   'use strict';
   const Z = window.ZcashUtils;
+  const I = window.I18N;
+  const t = I.t;
   const $ = (id) => document.getElementById(id);
   let me = { user: null, zcashmeEnabled: false, demoLogin: false };
-
-  const PRIVACY = {
-    anonymous: 'Stored: only the text and time. Not your IP, not your account, even if you are signed in.',
-    pseudonym: 'Stored: text, time, your pseudonym and optional tip address. Nothing links it to you.',
-    zcashme: 'Public: your ZcashMe name and your unified address (for tips). All your verified posts are linkable.',
-  };
 
   // ---------- helpers
   async function api(path, opts = {}) {
     const res = await fetch(path, { headers: { 'content-type': 'application/json' }, credentials: 'same-origin', ...opts });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (!res.ok) throw new Error(I.serverError(data.error || `Request failed (${res.status})`));
     return data;
   }
 
+  // msg can be a function so the message is re-translated when the language changes.
+  let flashMsg = null;
   function flash(msg, kind = 'info') {
     const el = $('flash');
-    el.textContent = msg;
+    flashMsg = msg;
+    el.textContent = typeof msg === 'function' ? msg() : msg;
     el.className = 'flash ' + kind;
     el.hidden = false;
   }
@@ -30,13 +29,30 @@
 
   function timeAgo(ts) {
     const s = Math.round((Date.now() - ts) / 1000);
-    if (s < 60) return 'just now';
-    if (s < 3600) return Math.floor(s / 60) + ' min ago';
-    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-    return new Date(ts).toLocaleDateString();
+    if (s < 60) return t('time.justNow');
+    if (s < 3600) return t('time.min', { n: Math.floor(s / 60) });
+    if (s < 86400) return t('time.h', { n: Math.floor(s / 3600) });
+    return new Date(ts).toLocaleDateString(I.locale);
   }
 
   const identity = () => document.querySelector('input[name="identity"]:checked').value;
+
+  // ---------- language switch
+  function renderLangSwitch() {
+    const box = $('lang-switch');
+    box.textContent = '';
+    box.setAttribute('aria-label', t('lang.label'));
+    for (const l of I.LANGS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ghost lang';
+      b.dataset.lang = l.code;
+      b.textContent = l.label;
+      b.setAttribute('aria-pressed', String(l.code === I.lang));
+      b.onclick = () => I.setLang(l.code);
+      box.append(b);
+    }
+  }
 
   // ---------- account / identity panel
   function renderAccount() {
@@ -47,7 +63,7 @@
       span.textContent = (me.user.demo ? 'DEMO · ' : '✅ ') + (me.user.name || me.user.username);
       const out = document.createElement('button');
       out.className = 'ghost';
-      out.textContent = 'Sign out';
+      out.textContent = t('account.signOut');
       out.onclick = async () => { await api('/auth/logout', { method: 'POST' }); location.href = '/'; };
       acc.append(span, out);
     } else {
@@ -60,8 +76,8 @@
     const a = document.createElement('a');
     a.className = 'button';
     a.href = '/auth/login';
-    a.textContent = 'Sign in with ZcashMe';
-    if (!me.zcashmeEnabled) { a.classList.add('disabled'); a.title = 'Not configured on this server (ZCASHME_CLIENT_ID)'; }
+    a.textContent = t('account.signIn');
+    if (!me.zcashmeEnabled) { a.classList.add('disabled'); a.title = t('account.notConfigured'); }
     return a;
   }
 
@@ -70,18 +86,19 @@
     box.textContent = '';
     if (me.user) {
       const p = document.createElement('p');
-      p.textContent = `Posting as ${me.user.name || me.user.username} · ${shortAddr(me.user.address)}` + (me.user.demo ? ' (DEMO account, not verified)' : '');
+      p.textContent = t('account.postingAs', { name: me.user.name || me.user.username, addr: shortAddr(me.user.address) })
+        + (me.user.demo ? t('account.demoSuffix') : '');
       box.append(p);
       return;
     }
     const p = document.createElement('p');
-    p.textContent = 'ZcashMe proves you control a Zcash wallet: you send a tiny shielded payment (0.002 ZEC) and receive a one-time code in an encrypted memo. No password, no email.';
+    p.textContent = t('account.explain');
     box.append(p, signInButton());
     if (me.demoLogin) {
       const d = document.createElement('a');
       d.className = 'button ghost';
       d.href = '/auth/demo';
-      d.textContent = 'Use demo account (testing only)';
+      d.textContent = t('account.demo');
       box.append(' ', d);
     }
   }
@@ -90,40 +107,46 @@
     const id = identity();
     $('pseudonym-fields').hidden = id !== 'pseudonym';
     $('verified-fields').hidden = id !== 'zcashme';
-    $('privacy-note').textContent = PRIVACY[id];
+    $('privacy-note').textContent = t('privacy.' + id);
     $('publish').disabled = id === 'zcashme' && !me.user;
   }
 
   // ---------- feed
+  const BADGE_CLASS = { anonymous: 'b-anon', pseudonym: 'b-pseudo', zcashme: 'b-verified', demo: 'b-demo' };
+
   function renderPost(p) {
     const li = $('post-tpl').content.firstElementChild.cloneNode(true);
     const badge = li.querySelector('.badge');
     const author = li.querySelector('.author');
-    const labels = { anonymous: ['🕶 Anonymous', 'b-anon'], pseudonym: ['🎭 Pseudonym', 'b-pseudo'], zcashme: ['✅ Verified Zcash', 'b-verified'], demo: ['DEMO (not verified)', 'b-demo'] };
-    const [text, cls] = labels[p.identity] || ['?', ''];
-    badge.textContent = text;
-    badge.classList.add(cls);
+    if (BADGE_CLASS[p.identity]) {
+      badge.textContent = t('badge.' + p.identity);
+      badge.classList.add(BADGE_CLASS[p.identity]);
+    } else {
+      badge.textContent = '?';
+    }
     if (p.identity === 'zcashme' || p.identity === 'demo') {
       author.textContent = (p.displayName || p.username || '') + (p.username ? ` @${p.username}` : '');
       if (p.picture) { const img = li.querySelector('.avatar'); img.src = p.picture; img.hidden = false; }
     } else if (p.identity === 'pseudonym') {
       author.textContent = p.displayName;
     }
-    const t = li.querySelector('time');
-    t.textContent = timeAgo(p.createdAt);
-    t.dateTime = new Date(p.createdAt).toISOString();
+    const time = li.querySelector('time');
+    time.textContent = timeAgo(p.createdAt);
+    time.dateTime = new Date(p.createdAt).toISOString();
     li.querySelector('.post-body').textContent = p.body;
 
     const tipBtn = li.querySelector('.tip-btn');
+    tipBtn.textContent = t('post.tip');
     if (p.tipAddress) {
       tipBtn.hidden = false;
       tipBtn.onclick = () => openTip(p);
     }
     const rep = li.querySelector('.report-btn');
+    rep.textContent = t('post.report');
     rep.onclick = async () => {
       try {
         const r = await api(`/api/posts/${p.id}/report`, { method: 'POST', body: '{}' });
-        rep.textContent = r.added ? '⚑ Reported' : '⚑ Already reported';
+        rep.textContent = r.added ? t('post.reported') : t('post.alreadyReported');
         rep.disabled = true;
         if (r.hidden) li.remove();
       } catch (e) { flash(e.message, 'error'); }
@@ -138,14 +161,18 @@
       feed.textContent = '';
       posts.forEach((p) => feed.append(renderPost(p)));
       $('empty').hidden = posts.length > 0;
-    } catch (e) { flash('Could not load posts: ' + e.message, 'error'); }
+    } catch (e) { flash(t('feed.loadFailed', { msg: e.message }), 'error'); }
   }
 
   // ---------- tips (ZIP-321)
   let tipPost = null;
+  function renderTipTitle() {
+    if (tipPost) $('tip-title').textContent = t('tip.title', { name: tipPost.displayName || tipPost.username || t('tip.theAuthor') });
+  }
+
   function openTip(p) {
     tipPost = p;
-    $('tip-name').textContent = p.displayName || p.username || 'the author';
+    renderTipTitle();
     $('tip-warning').hidden = p.tipAddressVerified;
     $('tip-amount').value = '0.01';
     updateTip();
@@ -155,6 +182,7 @@
   function updateTip() {
     if (!tipPost) return;
     try {
+      // The memo stays in English on purpose: it is read by the author's wallet, not by this page.
       const uri = Z.buildPaymentUri({
         address: tipPost.tipAddress,
         amount: $('tip-amount').value,
@@ -170,10 +198,10 @@
         qr.make();
         const img = document.createElement('img');
         img.src = qr.createDataURL(6, 8);
-        img.alt = 'Zcash payment QR code';
+        img.alt = t('tip.qrAlt');
         el.append(img);
       } else {
-        el.textContent = '(QR library failed to load; use the link below)';
+        el.textContent = t('tip.qrFailed');
       }
     } catch (e) {
       $('tip-uri').value = e.message;
@@ -189,8 +217,8 @@
       payload.tipAddress = $('tip-address').value.trim();
       if (payload.tipAddress) {
         const info = await Z.inspectAddress(payload.tipAddress);
-        if (!info.valid) { $('compose-error').textContent = 'Tip address: ' + info.reason; return; }
-        if (!info.shielded) { $('compose-error').textContent = 'Tip address must be shielded (u1… or zs1…)'; return; }
+        if (!info.valid) { $('compose-error').textContent = t('err.tipAddress', { reason: info.reason }); return; }
+        if (!info.shielded) { $('compose-error').textContent = t('err.tipShielded'); return; }
       }
     }
     $('publish').disabled = true;
@@ -207,11 +235,27 @@
     }
   }
 
+  // Re-draw everything built in JS when the language changes.
+  function onLangChange() {
+    renderLangSwitch();
+    renderAccount();
+    onIdentityChange();
+    renderTipTitle();
+    if (tipPost) updateTip();
+    $('compose-error').textContent = '';
+    if (typeof flashMsg === 'function') $('flash').textContent = flashMsg();
+    loadFeed();
+  }
+
   // ---------- init
   async function init() {
+    I.apply();
+    renderLangSwitch();
+    I.onChange(onLangChange);
+
     const params = new URLSearchParams(location.search);
-    if (params.get('error')) flash(params.get('error'), 'error');
-    if (params.get('signedin')) flash('Signed in. You can now post as verified.', 'ok');
+    if (params.get('error')) flash(I.serverError(params.get('error')), 'error');
+    if (params.get('signedin')) flash(() => t('account.signedIn'), 'ok');
     if (params.toString()) history.replaceState(null, '', '/');
 
     try { me = await api('/api/me'); } catch { /* keep defaults */ }

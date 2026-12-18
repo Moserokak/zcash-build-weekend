@@ -11,9 +11,12 @@
   <div class="wrap top-row">
     <div>
       <h1>Campus Board</h1>
-      <p class="muted">Say it your way: anonymous, under a pseudonym, or verified with Zcash.</p>
+      <p class="muted" data-i18n="tagline">Say it your way: anonymous, under a pseudonym, or verified with Zcash.</p>
     </div>
-    <div id="account" class="account"></div>
+    <div class="top-right">
+      <div id="lang-switch" class="lang-switch" role="group" aria-label="Language"></div>
+      <div id="account" class="account"></div>
+    </div>
   </div>
 </header>
 
@@ -22,35 +25,35 @@
 
   <!-- ============ COMPOSE ============ -->
   <section class="card compose" aria-labelledby="compose-title">
-    <h2 id="compose-title" class="sr-only">New post</h2>
-    <textarea id="body" rows="4" maxlength="1000" placeholder="What's happening on campus?"></textarea>
+    <h2 id="compose-title" class="sr-only" data-i18n="compose.title">New post</h2>
+    <textarea id="body" rows="4" maxlength="1000" placeholder="What's happening on campus?" data-i18n-ph="compose.placeholder"></textarea>
     <div class="counter muted"><span id="count">0</span> / 1000</div>
 
     <fieldset class="identities">
-      <legend>Post as</legend>
+      <legend data-i18n="compose.postAs">Post as</legend>
       <label class="identity">
         <input type="radio" name="identity" value="anonymous" checked>
-        <span class="icon">🕶</span><b>Anonymous</b>
-        <small>No name. Nothing about you is stored with the post.</small>
+        <span class="icon">🕶</span><b data-i18n="id.anonymous">Anonymous</b>
+        <small data-i18n="id.anonymous.desc">No name. Nothing about you is stored with the post.</small>
       </label>
       <label class="identity">
         <input type="radio" name="identity" value="pseudonym">
-        <span class="icon">🎭</span><b>Pseudonym</b>
-        <small>Any nickname. Not linked to your wallet.</small>
+        <span class="icon">🎭</span><b data-i18n="id.pseudonym">Pseudonym</b>
+        <small data-i18n="id.pseudonym.desc">Any nickname. Not linked to your wallet.</small>
       </label>
       <label class="identity">
         <input type="radio" name="identity" value="zcashme">
-        <span class="icon">✅</span><b>Verified Zcash</b>
-        <small>Proven wallet owner via ZcashMe. Readers can tip you.</small>
+        <span class="icon">✅</span><b data-i18n="id.zcashme">Verified Zcash</b>
+        <small data-i18n="id.zcashme.desc">Proven wallet owner via ZcashMe. Readers can tip you.</small>
       </label>
     </fieldset>
 
     <div id="pseudonym-fields" class="extra" hidden>
-      <label>Pseudonym <input id="pseudonym" maxlength="32" placeholder="e.g. night_owl"></label>
-      <label>Tip address (optional, shielded <code>u1…</code> / <code>zs1…</code>)
+      <label><span data-i18n="pseudonym.label">Pseudonym</span> <input id="pseudonym" maxlength="32" placeholder="e.g. night_owl" data-i18n-ph="pseudonym.placeholder"></label>
+      <label><span data-i18n="tipAddress.label">Tip address (optional, shielded u1… / zs1…)</span>
         <input id="tip-address" placeholder="u1...">
       </label>
-      <small class="muted">The tip address is shown as <b>unverified</b>: anyone can paste any address.</small>
+      <small class="muted" data-i18n="tipAddress.note">The tip address is shown as unverified: anyone can paste any address.</small>
     </div>
 
     <div id="verified-fields" class="extra" hidden></div>
@@ -60,7 +63,7 @@
 
     <div class="row">
       <div id="privacy-note" class="muted small"></div>
-      <button id="publish">Publish</button>
+      <button id="publish" data-i18n="publish">Publish</button>
     </div>
     <div id="compose-error" class="error" role="alert"></div>
   </section>
@@ -68,26 +71,26 @@
   <!-- ============ FEED ============ -->
   <section aria-labelledby="feed-title">
     <div class="row feed-head">
-      <h2 id="feed-title">Latest posts</h2>
-      <button id="refresh" class="ghost">Refresh</button>
+      <h2 id="feed-title" data-i18n="feed.title">Latest posts</h2>
+      <button id="refresh" class="ghost" data-i18n="refresh">Refresh</button>
     </div>
     <ol id="feed" class="feed"></ol>
-    <p id="empty" class="muted" hidden>No posts yet. Be the first!</p>
+    <p id="empty" class="muted" hidden data-i18n="feed.empty">No posts yet. Be the first!</p>
   </section>
 </main>
 
 <!-- ============ TIP DIALOG ============ -->
 <dialog id="tip-dialog">
   <form method="dialog" class="tip">
-    <h3>Tip <span id="tip-name"></span> in ZEC</h3>
-    <p id="tip-warning" class="warning" hidden>⚠ This address was typed by the author and is <b>not verified</b>.</p>
-    <label>Amount (ZEC) <input id="tip-amount" type="number" min="0.0001" step="0.0001" value="0.01"></label>
+    <h3 id="tip-title">Tip in ZEC</h3>
+    <p id="tip-warning" class="warning" hidden data-i18n="tip.warning">⚠ This address was typed by the author and is not verified.</p>
+    <label><span data-i18n="tip.amount">Amount (ZEC)</span> <input id="tip-amount" type="number" min="0.0001" step="0.0001" value="0.01"></label>
     <div id="tip-qr" class="qr"></div>
     <textarea id="tip-uri" readonly rows="3"></textarea>
-    <p class="muted small">Scan with a Zcash wallet (Zashi/Zodl, Zingo, Zkool…). The payment and memo are shielded: only the author can see who paid or what the memo says. This site never touches your funds.</p>
+    <p class="muted small" data-i18n="tip.help">Scan with a Zcash wallet (Zashi/Zodl, Zingo, Zkool…). The payment and memo are shielded: only the author can see who paid or what the memo says. This site never touches your funds.</p>
     <div class="row">
-      <a id="tip-open" class="button" href="#">Open in wallet</a>
-      <button value="close" class="ghost">Close</button>
+      <a id="tip-open" class="button" href="#" data-i18n="tip.open">Open in wallet</a>
+      <button value="close" class="ghost" data-i18n="tip.close">Close</button>
     </div>
   </form>
 </dialog>
@@ -109,12 +112,13 @@
 </template>
 
 <footer class="wrap muted small">
-  Built for Zcash Build Weekend 2026 · Category II · <a href="tests.html">zcash-utils tests</a>
+  <span data-i18n="footer.built">Built for Zcash Build Weekend 2026 · Category II ·</span> <a href="tests.html" data-i18n="footer.tests">zcash-utils tests</a>
 </footer>
 
 <!-- QR library (MIT, kazuhikoarase/qrcode-generator), pinned version. -->
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="zcash-utils.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

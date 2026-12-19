@@ -91,7 +91,8 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
   const directory = createZcashMeDirectory({ baseUrl: config.zcashmeDirectoryUrl, fetchImpl });
   const rates = createRates({ url: config.rateUrl, fetchImpl, fallbackKzt: config.rateFallbackKzt });
   const lookupLimiter = createRateLimiter({ limit: 120, windowMs: 3600_000, secret: config.secret });
-  const translating = new Map(); // "postId:lang" -> Promise, so parallel readers share one provider call
+  const translating = new Map();
+  const translateFailed = new Map(); // `${id}:${to}` -> retry-after time; a failing provider is not asked again on every page load // "postId:lang" -> Promise, so parallel readers share one provider call
   const demoAddress = ZcashUtils.bech32Encode('utest', Array.from({ length: 140 }, (_, i) => (i * 13 + 5) % 32), 'bech32m');
   const expectedOrigin = new URL(config.baseUrl).origin;
 
@@ -329,10 +330,11 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     const cached = db.getTranslation(id, to);
     if (cached) return send(res, 200, { text: cached, from, to, provider: 'cache' });
     if (!translator.supports(from, to)) return send(res, 503, { error: 'Translation not available for this language', unavailable: true });
+    const key = `${id}:${to}`;
+    if ((translateFailed.get(key) || 0) > Date.now()) return send(res, 503, { error: 'Translation failed', unavailable: true });
     const rl = translateLimiter.hit(clientIp(req));
     if (!rl.allowed) return send(res, 429, { error: 'Too many translations, try later', unavailable: true });
 
-    const key = `${id}:${to}`;
     if (!translating.has(key)) {
       translating.set(key, translator.translate(post.body, from, to)
         .then((text) => { db.saveTranslation(id, to, text); return text; })
@@ -343,6 +345,7 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
       return send(res, 200, { text, from, to, provider: translator.name });
     } catch (e) {
       if (!e.provider) console.error(e);
+      translateFailed.set(key, Date.now() + 10 * 60_000);
       return send(res, 502, { error: 'Translation failed', unavailable: true });
     }
   }

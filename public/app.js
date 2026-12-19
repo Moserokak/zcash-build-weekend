@@ -23,6 +23,10 @@
     el.textContent = typeof msg === 'function' ? msg() : msg;
     el.className = 'flash ' + kind;
     el.hidden = false;
+    // A toast under the navbar: click to dismiss, hides itself after a while.
+    clearTimeout(flash.timer);
+    el.onclick = () => { el.hidden = true; };
+    flash.timer = setTimeout(() => { el.hidden = true; }, kind === 'error' ? 9000 : 7000);
   }
 
   function shortAddr(a) { return a.length > 20 ? a.slice(0, 10) + '…' + a.slice(-6) : a; }
@@ -68,6 +72,14 @@
       acc.append(span, out);
     } else {
       acc.append(signInButton());
+      // ZcashMe can't be used on this server (no client ID): offer the labelled demo account right here.
+      if (!me.zcashmeEnabled && me.demoLogin) {
+        const d = document.createElement('a');
+        d.className = 'button demo-signin';
+        d.href = '/auth/demo';
+        d.textContent = t('account.demoShort');
+        acc.append(d);
+      }
     }
     renderVerifiedFields();
   }
@@ -77,7 +89,12 @@
     a.className = 'button';
     a.href = '/auth/login';
     a.textContent = t('account.signIn');
-    if (!me.zcashmeEnabled) { a.classList.add('disabled'); a.title = t('account.notConfigured'); }
+    if (!me.zcashmeEnabled) {
+      // Not a dead button: explain why ZcashMe is off here and what to use instead.
+      a.classList.add('ghost', 'zm-off');
+      a.title = t('account.notConfigured');
+      a.onclick = (e) => { e.preventDefault(); flash(() => t(me.demoLogin ? 'account.zmOffDemo' : 'account.zmOff'), 'info'); };
+    }
     return a;
   }
 

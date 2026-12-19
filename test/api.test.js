@@ -450,3 +450,39 @@ test('translation: server translates public post text, caches it, and reports wh
   assert.equal(r3.status, 502);
   assert.equal(r3.json.unavailable, true);
 });
+
+test('protected pseudonyms: the first signed post binds the name to a browser key, then only that key may use it', async () => {
+  const { generateKeyPairSync, sign } = await import('node:crypto');
+  const { pseudonymMessage } = await import('../src/pseudokey.js');
+  const mk = () => { const { publicKey, privateKey } = generateKeyPairSync('ed25519'); return { x: publicKey.export({ format: 'jwk' }).x, privateKey }; };
+  const signed = (k, fields, ts = Date.now()) => ({ publicKey: k.x, ts,
+    signature: sign(null, Buffer.from(pseudonymMessage({ parentId: null, board: null, ...fields, ts })), k.privateKey).toString('base64url') });
+  const c = client();
+  const post = (b) => c('/api/posts', { method: 'POST', body: b });
+  const owner = mk(), thief = mk();
+
+  const r1 = await post({ body: 'First post as owl', identity: 'pseudonym', pseudonym: 'Quiet_Owl', pseudonymKey: signed(owner, { pseudonym: 'Quiet_Owl', body: 'First post as owl' }) });
+  assert.equal(r1.status, 201);
+  assert.match(r1.json.post.keyFp, /^[0-9a-f]{8}$/);
+  const fp = r1.json.post.keyFp;
+
+  // Same name in another case, no signature: refused. Another key: refused. A signature over other text: refused.
+  assert.equal((await post({ body: 'I am the owl', identity: 'pseudonym', pseudonym: 'quiet_owl' })).status, 403);
+  assert.equal((await post({ body: 'I am the owl', identity: 'pseudonym', pseudonym: 'quiet_owl', pseudonymKey: signed(thief, { pseudonym: 'quiet_owl', body: 'I am the owl' }) })).status, 403);
+  assert.equal((await post({ body: 'Changed text', identity: 'pseudonym', pseudonym: 'Quiet_Owl', pseudonymKey: signed(owner, { pseudonym: 'Quiet_Owl', body: 'Original text' }) })).status, 400);
+  assert.equal((await post({ body: 'Old one', identity: 'pseudonym', pseudonym: 'Quiet_Owl', pseudonymKey: signed(owner, { pseudonym: 'Quiet_Owl', body: 'Old one' }, Date.now() - 3600_000) })).status, 400, 'stale signature');
+
+  // The owner can reply under the name too; the reply carries the same fingerprint.
+  const r2 = await post({ body: 'Owl again', identity: 'pseudonym', pseudonym: 'Quiet_Owl', parentId: r1.json.post.id,
+    pseudonymKey: signed(owner, { pseudonym: 'Quiet_Owl', body: 'Owl again', parentId: r1.json.post.id }) });
+  assert.equal(r2.status, 201);
+  assert.equal(r2.json.post.keyFp, fp);
+
+  // Names nobody has protected still work without a key (and show no fingerprint).
+  const r3 = await post({ body: 'Unprotected', identity: 'pseudonym', pseudonym: 'free_name_1' });
+  assert.equal(r3.status, 201);
+  assert.equal(r3.json.post.keyFp, null);
+  // Anonymous posts never get a fingerprint, even if a key is sent.
+  const r4 = await post({ body: 'Anon', identity: 'anonymous', pseudonymKey: signed(owner, { pseudonym: 'x', body: 'Anon' }) });
+  assert.equal(r4.json.post.keyFp, null);
+});

@@ -65,12 +65,22 @@ export function openDb(path = ':memory:') {
     db.exec('ALTER TABLE posts ADD COLUMN tip_profile TEXT');
     db.exec('ALTER TABLE posts ADD COLUMN tip_profile_verified INTEGER NOT NULL DEFAULT 0');
   }
+  // Protected pseudonyms: the public key a pseudonym is bound to, and the key fingerprint each post was signed with.
+  db.exec(`CREATE TABLE IF NOT EXISTS pseudonym_keys (
+    name_key   TEXT PRIMARY KEY,   -- pseudonym, lower-cased
+    public_key TEXT NOT NULL,      -- base64url Ed25519 public key made in the author's browser
+    created_at INTEGER NOT NULL
+  )`);
+  if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'pseudonym_fp'))
+    db.exec('ALTER TABLE posts ADD COLUMN pseudonym_fp TEXT');
   db.exec(INDEXES);
 
   const q = {
     insert: db.prepare(`INSERT INTO posts
-      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address, parent_id, board, verified_only, tip_profile, tip_profile_verified)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address, parent_id, board, verified_only, tip_profile, tip_profile_verified, pseudonym_fp)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    getPk: db.prepare(`SELECT public_key FROM pseudonym_keys WHERE name_key = ?`),
+    claimPk: db.prepare(`INSERT OR IGNORE INTO pseudonym_keys (name_key, public_key, created_at) VALUES (?, ?, ?)`),
     // board = NULL means "all boards"
     list: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND parent_id IS NULL AND id < :before
       AND (:board IS NULL OR board = :board) ORDER BY id DESC LIMIT :limit`),
@@ -94,10 +104,13 @@ export function openDb(path = ':memory:') {
       // createdAt is only passed by the demo seed script; the API always uses "now".
       const r = q.insert.run(p.createdAt ?? Date.now(), p.body, p.identityType, p.displayName ?? null, p.username ?? null,
         p.picture ?? null, p.authorAddress ?? null, p.tipAddress ?? null, p.parentId ?? null, p.board ?? 'campus', p.verifiedOnly ? 1 : 0,
-        p.tipProfile ?? null, p.tipProfileVerified ? 1 : 0);
+        p.tipProfile ?? null, p.tipProfileVerified ? 1 : 0, p.pseudonymFp ?? null);
       return this.getPost(Number(r.lastInsertRowid));
     },
     getPost(id) { return q.get.get(id) ?? null; },
+    pseudonymKey(nameKey) { return q.getPk.get(nameKey)?.public_key ?? null; },
+    /** Binds a pseudonym to a key unless it is already bound; returns the key it is bound to now. */
+    claimPseudonym(nameKey, publicKey) { q.claimPk.run(nameKey, publicKey, Date.now()); return this.pseudonymKey(nameKey); },
     listPosts({ before = Number.MAX_SAFE_INTEGER, limit = 50, board = null } = {}) { return q.list.all({ before, limit, board }); },
     /** Number of visible posts per board, e.g. {study: 3, market: 1}. */
     boardCounts() { return Object.fromEntries(q.boardCounts.all().map((r) => [r.board, r.n])); },

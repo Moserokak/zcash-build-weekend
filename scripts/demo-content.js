@@ -112,7 +112,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv
     if (!tip.ok) { console.error('SEED_TIP_ADDRESS: ' + tip.error); process.exit(1); }
     tipAddress = tip.value;
   }
-  if (reset) db.raw.exec('DELETE FROM reports; DELETE FROM posts;');
+  if (reset) db.raw.exec('DELETE FROM reports; DELETE FROM posts; DELETE FROM pseudonym_keys;');
   const n = seed(db, { tipAddress });
   db.close();
   console.log(`Added ${n} demo posts and replies to ${dbPath}.`);

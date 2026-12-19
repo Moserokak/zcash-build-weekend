@@ -97,6 +97,7 @@
         <input id="tip-address" placeholder="u1… or zcash.me/name" autocomplete="off" spellcheck="false">
       </label>
       <div id="zm-preview" class="zm-preview" hidden></div>
+      <p class="key-note"><span id="key-status" class="muted"></span> <button type="button" id="key-export" class="link-btn" data-i18n="pk.export">Export key</button> <label class="link-btn"><span data-i18n="pk.import">Import key</span><input type="file" id="key-import" accept="application/json,.json" hidden></label></p>
       <small class="muted" data-i18n="tipAddress.note">The tip address is shown as unverified: anyone can paste any address.</small>
     </div>
 
@@ -188,6 +189,7 @@
       <img class="avatar" alt="" hidden>
       <span class="badge"></span>
       <span class="author"></span>
+      <span class="key-tag" hidden></span>
       <a class="zm-link" hidden target="_blank" rel="noopener noreferrer"></a>
       <button type="button" class="seal-tag" hidden></button>
       <time class="muted small"></time>

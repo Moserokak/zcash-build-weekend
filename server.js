@@ -9,6 +9,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { openDb, MAX_REPLIES } from './src/db.js';
 import { createTranslator, detectLang, TRANSLATE_LANGS } from './src/translate.js';
+import { verifyPseudonymSig } from './src/pseudokey.js';
 import { createOidcClient } from './src/oidc.js';
 import { createSessionStore } from './src/sessions.js';
 import { createRateLimiter } from './src/ratelimit.js';
@@ -71,6 +72,8 @@ export function publicPost(row) {
     verifiedOnly: !row.parent_id && Boolean(row.verified_only),
     // Tips of this pseudonym post go to the address published on zcash.me/<tipProfile>.
     tipProfile: row.tip_profile ? { username: row.tip_profile, addressVerified: Boolean(row.tip_profile_verified) } : null,
+    // Protected pseudonym: fingerprint of the browser key that signed this post.
+    keyFp: row.identity_type === 'pseudonym' ? row.pseudonym_fp ?? null : null,
     // Sealed: the author attached a Zcash txid whose memo carries this fingerprint.
     seal: row.seal_txid ? { txid: row.seal_txid, hash: row.seal_hash, sealedAt: row.sealed_at } : null,
     lang: detectLang(row.body),
@@ -174,6 +177,18 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
         p.tipAddress = tip.value;
       }
       p.displayName = name.value;
+      // Protected pseudonyms: once a pseudonym is bound to a browser key, only posts signed with it may use the name.
+      const nameKey = name.value.toLowerCase();
+      const bound = db.pseudonymKey(nameKey);
+      const sig = input.pseudonymKey;
+      if (bound || sig) {
+        if (bound && !sig) return send(res, 403, { error: 'This pseudonym is protected by its owner' });
+        const v = verifyPseudonymSig(sig, { pseudonym: input.pseudonym, body: input.body, parentId: input.parentId ?? null, board: input.board ?? null });
+        if (!v.ok) return send(res, 400, { error: v.error });
+        const owner = bound || db.claimPseudonym(nameKey, v.publicKey);
+        if (owner !== v.publicKey) return send(res, 403, { error: 'This pseudonym is protected by its owner' });
+        p.pseudonymFp = v.fingerprint;
+      }
     } else if (identity === 'zcashme') {
       const user = sessionUser(req, res);
       if (!user) return send(res, 401, { error: 'Sign in with ZcashMe to post as verified' });

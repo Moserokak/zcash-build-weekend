@@ -25,7 +25,7 @@ Open http://localhost:3000 and try:
 | 5 | Click **💛 Tip** | Amount in **₸** (live ZEC/KZT rate) or ZEC, zcash.me social links, and a ZIP-321 QR code ready for any Zcash wallet |
 | 6 | Switch **РУС / ҚАЗ** | The whole page and the posts switch language |
 | 7 | With `SEAL_ADDRESS` set: as the demo account, post with ✅ and click **🔏 Seal on Zcash** | Fingerprint, memo and a ZIP-321 QR; after a txid, a "🔏 Sealed" tag whose check breaks if you edit one word |
-| 8 | `npm test` | `pass 39, fail 0` |
+| 8 | `npm test` | `pass 40, fail 0` |
 
 A campus message board where every post chooses **how its author is identified**:
 
@@ -66,9 +66,10 @@ The interface is available in **English, Русский and Қазақша** (sw
   1. Write a post and pick an identity level for *this* post.
   2. For "Verified Zcash", sign in with ZcashMe: you send a tiny shielded payment and receive a one-time code in an encrypted memo. That proves you control a Zcash wallet, with no email and no password.
   3. Readers see a badge that can't be faked (pseudonyms like "Verified Bob", "✓ Admin" are rejected) and can tip verified authors in ZEC.
+  4. **Protected pseudonyms:** the first post under a pseudonym binds it to an Ed25519 key made in the author's browser. After that only posts signed with that key can use the name, and readers see the key's short code (`#ae1dc0c0`) next to it: same code, same author. Each pseudonym has its own key, so the server can't link two pseudonyms of one person by key. The key can be exported to a file and imported on another device.
 
 **Built before the event:** Everything up to commit `64873d3` was prepared on Dec 16–18, 2026, before Build Weekend (allowed by the rules). The commit history shows exactly what was added when.
-**Built during the event (Dec 19–20):** verified-only threads (with a sign-in button inside a locked thread and a "stamp" animation when one is opened), the "Who's talking" bar, the README notes on the ZcashMe status, the demo script and the video title slides (`/slides.html`), tips to a zcash.me profile, sealed answers with an offline proof checker, tips in tenge, the trust-boundary table, the judge quickstart and a new strict dark design.
+**Built during the event (Dec 19–20):** verified-only threads (with a sign-in button inside a locked thread and a "stamp" animation when one is opened), the "Who's talking" bar, the README notes on the ZcashMe status, the demo script and the video title slides (`/slides.html`), tips to a zcash.me profile, sealed answers with an offline proof checker, tips in tenge, the trust-boundary table, the judge quickstart, a new dark "liquid glass" design with a CB logo, a sign-in button that explains itself when ZcashMe is not configured, and protected pseudonyms (browser keys).
 **Reused code / libraries:** `qrcode-generator` 1.4.4 (MIT) for QR codes, in `public/vendor/`. Fonts Unbounded and Onest (SIL OFL 1.1, licences in `public/fonts/`), from `@fontsource-variable`. All copied from the official npm packages after checking their sha512 checksums, and served by this app, so the page makes no third-party requests. No npm dependencies: Node's built-in `http`, `crypto` and `sqlite` modules.
 **AI assistance:** The code was written with the help of Claude (Anthropic) and reviewed, run and tested by me. `public/zcash-utils.js`, the server, the UI and the tests were AI-assisted.
 
@@ -110,6 +111,7 @@ The interface is available in **English, Русский and Қазақша** (sw
 | The ₸ amount of a tip | **CoinGecko** rate, fetched by the server. Only sizes the QR: the payment is ZEC, there is no KZT settlement |
 | Machine translation of public post text | **Google / MyMemory**, called by the server |
 | Anonymous posts store no IP or account; verified-only threads refuse other replies | **This app** (and whoever runs the server) |
+| A protected pseudonym is used only with the key that first claimed it (Ed25519 signature over the name, text, thread and time) | **This app** (server checks every signature; the private key never leaves the author's browser) |
 
 **Not proven:** wallet control is not real identity, student status or age; a zcash.me profile on a pseudonymous post shows where tips go, not who wrote it; a seal proves *these exact words existed by that block*, not that they are true. **Simulated in the demo:** the DEMO account (always labelled *DEMO (not verified)*). The app does not read the chain itself: a seal's memo is checked in a wallet that holds the viewing key.
 
@@ -141,7 +143,7 @@ The interface is available in **English, Русский and Қазақша** (sw
 - **Demo content (optional):** `npm run seed` fills an empty board with 13 made-up posts and 14 replies in Kazakh, Russian and English (`npm run seed -- --reset` replaces everything). Demo "verified" authors use the DEMO label, never the verified badge. Tip buttons appear only if you set `SEED_TIP_ADDRESS` to your own address: the app never invents addresses, because ZEC sent to an address nobody owns would be lost.
 
 ## 6. Testing
-- **Automated tests** (39 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content, verified-only threads, the zcash.me lookup, sealed answers and the database upgrade):
+- **Automated tests** (40 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content, verified-only threads, the zcash.me lookup, sealed answers, protected pseudonyms and the database upgrade):
   ```
   npm test
   ```
@@ -160,11 +162,13 @@ The interface is available in **English, Русский and Қазақша** (sw
   11. Tick "🔒 Only verified accounts can reply" and post anonymously → the post gets a "🔒 Verified replies only" tag. Signed out, the reply form says only verified accounts can reply; signed in (demo account), the reply goes through. Threads with replies show the "Who's talking" bar.
   12. Choose Pseudonym and type `zcash.me/yoshi` as tip address → a green preview "address verified by zcash.me" appears; after publishing, the post shows "💛 tips → zcash.me/yoshi ✓" and the tip dialog says the tips go to that profile. `zcash.me/does-not-exist-123` → "zcash.me profile not found".
   13. Set `SEAL_ADDRESS`, sign in with the demo account, post with ✅, click 🔏 → the dialog shows the fingerprint and a QR with memo `CampusBoard seal #N sha256:…`. Send it from a wallet, paste the txid → "🔏 Sealed on Zcash". Open the tag and change one word in the check box → "❌ fingerprint does not match".
-- **Expected results:** as described in each step; `npm test` prints `pass 39, fail 0`.
+  14. Choose Pseudonym, type `snow_fox`, post → the post shows `snow_fox #xxxxxxxx` and the form says "Protected by the key in this browser". Open the site in another browser (or a private window) and post as `Snow_Fox` → "This pseudonym is protected by its owner". "Export key" saves the key; "Import key" in the other browser lets you post under the name there.
+- **Expected results:** as described in each step; `npm test` prints `pass 40, fail 0`.
 
 ## 7. Project Limitations
 - **Incomplete features:** real ZcashMe sign-in needs a client registration on a public domain (ZcashMe can't register `localhost`); locally use `DEMO_LOGIN=1`. The demo account may reply in verified-only threads (labelled DEMO) so the feature can be tried without ZcashMe. No edit/delete of own posts. Replies are one level deep (a reply to a reply goes under the original post). Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.
 - **Not built:** automatic confirmation of received tips with a viewing key (needs `zcash-devtool`, no Windows build available during the event).
+- **Protected pseudonyms:** a key lives in the browser's localStorage; clearing site data without an exported key loses the name. Names used before this feature, and names posted from a browser without Ed25519 support, stay unprotected until someone signs a post with them. A signature is valid for 10 minutes and is bound to the exact text, so it can't be reused for other words, but the same post could be resent in that window (it would be a duplicate).
 - **Known issues:** sessions are in memory, so restarting the server signs everyone out. Rate limiting is per IP, so users behind one NAT (campus wifi) share a limit.
 - **Security notes:** prototype, not audited. Never enable `DEMO_LOGIN` in production. Put it behind HTTPS (`BASE_URL=https://…` enables `Secure` cookies).
 

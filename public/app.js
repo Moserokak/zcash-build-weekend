@@ -123,6 +123,7 @@
   function onIdentityChange() {
     const id = identity();
     $('pseudonym-fields').hidden = id !== 'pseudonym';
+    if (id === 'pseudonym') renderKeyStatus();
     $('verified-fields').hidden = id !== 'zcashme';
     $('privacy-note').textContent = t('privacy.' + id);
     $('publish').disabled = id === 'zcashme' && !me.user;
@@ -194,7 +195,7 @@
     sendBtn.onclick = async () => {
       err.textContent = '';
       const payload = { body: body.value, identity: sel.value, parentId: p.id };
-      if (sel.value === 'pseudonym') payload.pseudonym = nick.value;
+      if (sel.value === 'pseudonym') { payload.pseudonym = nick.value; await signPseudonym(payload); }
       sendBtn.disabled = true;
       try {
         const { post } = await api('/api/posts', { method: 'POST', body: JSON.stringify(payload) });
@@ -343,6 +344,12 @@
     setupTranslate(p, li);
 
     // Sealed answers: tag on sealed posts, "Seal" button for the signed-in author.
+    const keyTag = li.querySelector('.key-tag');
+    if (p.keyFp) {
+      keyTag.hidden = false;
+      keyTag.textContent = '#' + p.keyFp;
+      keyTag.title = t('pk.tagTitle');
+    } else keyTag.remove();
     const sealTag = li.querySelector('.seal-tag');
     if (p.seal) {
       sealTag.hidden = false;
@@ -742,6 +749,72 @@
     }, 450);
   }
 
+  // ---------- protected pseudonyms
+  // Each pseudonym gets its own Ed25519 key, made and kept in this browser (localStorage). The first signed post
+  // binds the name to the key on the server; after that only this key can post under the name. Separate keys per
+  // name, so the server cannot link two pseudonyms of the same person by their key.
+  const PK_STORE = 'cb_pseudonym_keys';
+  const pkName = (name) => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const pkAll = () => { try { return JSON.parse(localStorage.getItem(PK_STORE) || '{}'); } catch { return {}; } };
+  const pkSave = (all) => localStorage.setItem(PK_STORE, JSON.stringify(all));
+  const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function sha256hex(s) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function keyFp(x) {
+    const raw = Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
+    const h = await crypto.subtle.digest('SHA-256', raw);
+    return [...new Uint8Array(h)].slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function signPseudonym(payload) {
+    const k = pkName(payload.pseudonym);
+    if (!k || !crypto.subtle) return;
+    try {
+      const all = pkAll();
+      if (!all[k]) {
+        const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+        all[k] = await crypto.subtle.exportKey('jwk', kp.privateKey);
+        pkSave(all);
+      }
+      const priv = await crypto.subtle.importKey('jwk', all[k], { name: 'Ed25519' }, false, ['sign']);
+      const ts = Date.now();
+      const msg = JSON.stringify(['campus-board-pseudonym-v1', payload.pseudonym, ts, await sha256hex(payload.body),
+        payload.parentId ?? null, payload.board ?? null]);
+      const sig = await crypto.subtle.sign({ name: 'Ed25519' }, priv, new TextEncoder().encode(msg));
+      payload.pseudonymKey = { publicKey: all[k].x, signature: b64url(sig), ts };
+    } catch { /* this browser has no Ed25519: the post goes out unprotected, as before */ }
+    renderKeyStatus();
+  }
+  async function renderKeyStatus() {
+    const el = $('key-status');
+    if (!el) return;
+    const k = pkName($('pseudonym').value);
+    const jwk = k && pkAll()[k];
+    $('key-export').hidden = !jwk;
+    el.textContent = jwk ? t('pk.have', { fp: await keyFp(jwk.x) }) : t('pk.none');
+  }
+  function exportKey() {
+    const k = pkName($('pseudonym').value);
+    const jwk = pkAll()[k];
+    if (!jwk) return;
+    const blob = new Blob([JSON.stringify({ format: 'campus-board-pseudonym-key-v1', pseudonym: k, key: jwk }, null, 2)], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'campus-board-key-' + k.replace(/[^a-z0-9_-]+/gi, '_') + '.json' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function importKey(file) {
+    try {
+      const j = JSON.parse(await file.text());
+      if (j.format !== 'campus-board-pseudonym-key-v1' || !j.key?.d || !j.key?.x || !pkName(j.pseudonym)) throw new Error();
+      await crypto.subtle.importKey('jwk', j.key, { name: 'Ed25519' }, false, ['sign']);
+      const all = pkAll(); all[pkName(j.pseudonym)] = j.key; pkSave(all);
+      $('pseudonym').value = j.pseudonym;
+      flash(() => t('pk.imported', { name: j.pseudonym }), 'ok');
+    } catch { flash(() => t('pk.importBad'), 'error'); }
+    renderKeyStatus();
+  }
+
   // ---------- compose
   async function publish() {
     $('compose-error').textContent = '';
@@ -754,6 +827,7 @@
         if (!info.valid) { $('compose-error').textContent = t('err.tipAddress', { reason: info.reason }); return; }
         if (!info.shielded) { $('compose-error').textContent = t('err.tipShielded'); return; }
       }
+      await signPseudonym(payload);
     }
     $('publish').disabled = true;
     try {
@@ -820,6 +894,9 @@
     $('body').addEventListener('input', () => { $('count').textContent = $('body').value.length; });
     $('tip-address').addEventListener('input', onTipAddressInput);
     $('publish').addEventListener('click', publish);
+    $('pseudonym').addEventListener('input', renderKeyStatus);
+    $('key-export').addEventListener('click', exportKey);
+    $('key-import').addEventListener('change', (e) => { if (e.target.files[0]) importKey(e.target.files[0]); e.target.value = ''; });
     $('refresh').addEventListener('click', () => loadFeed());
     $('tip-amount').addEventListener('input', updateTip);
     $('seal-try').addEventListener('input', checkSealText);

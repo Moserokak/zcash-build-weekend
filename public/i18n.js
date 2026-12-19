@@ -8,8 +8,11 @@
   const DICT = {
     en: {
       'page.title': 'Campus Board · say it your way',
-      'tagline': 'A campus board where every post picks its identity: anonymous, a pseudonym, or a verified Zcash wallet.',
+      'tagline': 'A private campus board on Zcash. Every post picks its identity: anonymous, a pseudonym, or a verified wallet.',
       'hero.l1': 'Say it', 'hero.l2': 'your way', 'hero.cta': 'Write a post',
+      'hero.read': 'Read the board', 'nav.feed': 'Feed', 'nav.how': 'How it works',
+      'hp.1t': '3 identities', 'hp.1d': 'Anonymous, pseudonym or verified wallet', 'hp.2t': 'Shielded tips', 'hp.2d': 'ZIP-321 QR in tenge or ZEC',
+      'hp.3t': 'Sealed answers', 'hp.3d': 'Fingerprint in a Zcash memo', 'hp.4t': 'EN · РУ · ҚАЗ', 'hp.4d': 'Posts translated by the server',
       'lang.label': 'Language',
       'compose.title': 'New post',
       'compose.placeholder': "What's happening on campus?",
@@ -162,8 +165,11 @@
 
     ru: {
       'page.title': 'Campus Board · говори как удобно',
-      'tagline': 'Доска кампуса, где каждый пост сам выбирает, кто его автор: аноним, псевдоним или подтверждённый кошелёк Zcash.',
+      'tagline': 'Приватная доска кампуса на Zcash. Каждый пост сам выбирает, кто его автор: аноним, псевдоним или подтверждённый кошелёк.',
       'hero.l1': 'Говори', 'hero.l2': 'как удобно', 'hero.cta': 'Написать пост',
+      'hero.read': 'Читать доску', 'nav.feed': 'Лента', 'nav.how': 'Как это работает',
+      'hp.1t': '3 уровня', 'hp.1d': 'Аноним, псевдоним или подтверждённый кошелёк', 'hp.2t': 'Защищённые чаевые', 'hp.2d': 'QR по ZIP-321 в тенге или ZEC',
+      'hp.3t': 'Запечатанные ответы', 'hp.3d': 'Отпечаток в мемо Zcash', 'hp.4t': 'EN · РУ · ҚАЗ', 'hp.4d': 'Сервер переводит посты',
       'lang.label': 'Язык',
       'compose.title': 'Новый пост',
       'compose.placeholder': 'Что происходит в кампусе?',
@@ -315,8 +321,11 @@
 
     kk: {
       'page.title': 'Campus Board · өз қалауыңша айт',
-      'tagline': 'Әр жазба авторын өзі таңдайтын кампус тақтасы: аноним, лақап ат немесе расталған Zcash әмияны.',
+      'tagline': 'Zcash-тағы жеке кампус тақтасы. Әр жазба авторын өзі таңдайды: аноним, лақап ат немесе расталған әмиян.',
       'hero.l1': 'Өз қалауыңша', 'hero.l2': 'жаз', 'hero.cta': 'Жазба жазу',
+      'hero.read': 'Тақтаны оқу', 'nav.feed': 'Лента', 'nav.how': 'Қалай жұмыс істейді',
+      'hp.1t': '3 деңгей', 'hp.1d': 'Аноним, лақап ат немесе расталған әмиян', 'hp.2t': 'Қорғалған шайпұл', 'hp.2d': 'ZIP-321 QR, теңгемен не ZEC-пен',
+      'hp.3t': 'Мөрленген жауаптар', 'hp.3d': 'Zcash мемосындағы із', 'hp.4t': 'EN · РУ · ҚАЗ', 'hp.4d': 'Жазбаларды сервер аударады',
       'lang.label': 'Тіл',
       'compose.title': 'Жаңа жазба',
       'compose.placeholder': 'Кампуста не болып жатыр?',

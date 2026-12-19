@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i class="stars s1"></i><i class="stars s2"></i><i class="stars s3"></i></div>
-<header class="top">
+<div class="navbar">
   <nav class="wrap nav">
     <a class="brand" href="/" aria-label="Campus Board">
       <span class="brand-mark">
@@ -20,25 +20,39 @@
           <path d="M29 10.5v35M29 10.5h6.5a8 8 0 0 1 0 16H29M29 26.5h8a9.5 9.5 0 0 1 0 19H29"/>
           <circle cx="47.5" cy="45" r="3.4" fill="#f4b728" stroke="none"/>
         </svg>
-        <svg class="hat" viewBox="0 0 40 36" aria-hidden="true" focusable="false">
-          <path d="M5 25 Q 8 9 21 5.5 Q 32 3 34.5 13.5 L 31 15 Q 28.5 10.5 24.5 12 Q 26.5 18 27.5 25 Z" fill="#e5484d"/>
-          <path d="M24.5 12 Q 26.5 18 27.5 25 L 23 25 Q 22.5 17 24.5 12 Z" fill="#b8323a"/>
-          <rect x="2" y="23" width="28" height="8.5" rx="4.25" fill="#f4f4f5"/>
-          <circle cx="34" cy="15.5" r="4" fill="#f4f4f5"/>
-        </svg>
       </span>
-      <span class="brand-name">Campus Board</span>
+      <span class="brand-name"><span class="brand-c">C<svg class="hat" viewBox="0 0 40 36" aria-hidden="true" focusable="false">
+      <path d="M5 25 Q 8 9 21 5.5 Q 32 3 34.5 13.5 L 31 15 Q 28.5 10.5 24.5 12 Q 26.5 18 27.5 25 Z" fill="#e5484d"/>
+      <path d="M24.5 12 Q 26.5 18 27.5 25 L 23 25 Q 22.5 17 24.5 12 Z" fill="#b8323a"/>
+      <rect x="2" y="23" width="28" height="8.5" rx="4.25" fill="#f4f4f5"/>
+      <circle cx="34" cy="15.5" r="4" fill="#f4f4f5"/>
+      </svg></span>ampus Board</span>
     </a>
+    <div class="nav-links">
+      <a href="#feed-title" data-i18n="nav.feed">Feed</a>
+      <a href="https://github.com/Moserokak/zcash-build-weekend#readme" target="_blank" rel="noopener noreferrer" data-i18n="nav.how">How it works</a>
+    </div>
     <div class="top-right">
       <div id="lang-switch" class="lang-switch" role="group" aria-label="Language"></div>
       <div id="account" class="account"></div>
     </div>
   </nav>
+</div>
+<header class="top">
   <div class="hero wrap">
     <p class="eyebrow">Zcash Build Weekend · II</p>
     <h1><span data-i18n="hero.l1">Say it</span> <em data-i18n="hero.l2">your way</em></h1>
-    <p class="tagline" data-i18n="tagline">Say it your way: anonymous, under a pseudonym, or verified with Zcash.</p>
-    <a class="button cta" href="#compose-title"><span data-i18n="hero.cta">Write a post</span> ↓</a>
+    <p class="tagline" data-i18n="tagline">A campus board where every post picks its identity.</p>
+    <div class="hero-actions">
+      <a class="button cta" href="#compose-title" data-i18n="hero.cta">Write a post</a>
+      <a class="button ghost cta" href="#feed-title" data-i18n="hero.read">Read the board</a>
+    </div>
+    <ul class="hero-points">
+      <li><b data-i18n="hp.1t">3 identities</b><span data-i18n="hp.1d">Anonymous, pseudonym or verified wallet</span></li>
+      <li><b data-i18n="hp.2t">Shielded tips</b><span data-i18n="hp.2d">ZIP-321 QR in tenge or ZEC</span></li>
+      <li><b data-i18n="hp.3t">Sealed answers</b><span data-i18n="hp.3d">Fingerprint in a Zcash memo</span></li>
+      <li><b data-i18n="hp.4t">EN · РУ · ҚАЗ</b><span data-i18n="hp.4d">Posts translated by the server</span></li>
+    </ul>
   </div>
 </header>
 

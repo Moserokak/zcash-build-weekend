@@ -13,7 +13,7 @@ const nick = (name, body, extra) => ({ identityType: 'pseudonym', displayName: n
 const demo = (name, username, body, extra) => ({ identityType: 'demo', displayName: name, username, body, ...extra });
 
 export const DEMO_POSTS = [
-  anon('Кітапханада Wi-Fi тағы істемейді 😩 Сессия алдында бұл өте қиын.', {
+  anon('Кітапханада Wi-Fi тағы істемейді. Сессия алдында бұл өте қиын.', {
     board: 'campus', hoursAgo: 1,
     replies: [
       nick('wifi_hunter', '3-қабатта терезенің жанында жақсы ұстайды.'),
@@ -34,7 +34,7 @@ export const DEMO_POSTS = [
       nick('night_owl', 'Yes! I will be at the main entrance at 2.', { tip: true }),
     ],
   }),
-  anon('Кто-нибудь понял тему по линейной алгебре про собственные векторы? Угощу кофе за объяснение ☕', {
+  anon('Кто-нибудь понял тему по линейной алгебре про собственные векторы? Угощу кофе за объяснение ', {
     board: 'study', hoursAgo: 3,
     replies: [nick('matrix_cat', 'Могу объяснить в субботу в коворкинге, приходи к 12.', { tip: true })],
   }),
@@ -42,10 +42,10 @@ export const DEMO_POSTS = [
     board: 'dorms', hoursAgo: 5,
     replies: [
       anon('Писали вчера, обещали починить к понедельнику.'),
-      anon('Жатақханада әр қыста осы мәселе 🙃'),
+      anon('Жатақханада әр қыста осы мәселе '),
     ],
   }),
-  demo('Debate Club', 'debate_club', '🎤 Open session on Friday 18:00, room 214. Topic: "Should universities use anonymous course reviews?" Everyone welcome, no experience needed.', {
+  demo('Debate Club', 'debate_club', 'Open session on Friday 18:00, room 214. Topic: "Should universities use anonymous course reviews?" Everyone welcome, no experience needed.', {
     board: 'clubs', hoursAgo: 6,
     replies: [
       nick('quiet_listener', 'Can I just come and listen?'),
@@ -59,7 +59,7 @@ export const DEMO_POSTS = [
   nick('bike_guy', 'Отдам бесплатно мини-холодильник, работает. Забрать из общаги №1 до пятницы.', {
     board: 'market', hoursAgo: 10,
   }),
-  nick('code_samurai', "Made a free cheat sheet for the Data Structures final (Big-O, trees, graphs). Ask in the replies and I'll share it. If it helps, ZEC tips are welcome 💛", {
+  nick('code_samurai', "Made a free cheat sheet for the Data Structures final (Big-O, trees, graphs). Ask in the replies and I'll share it. If it helps, ZEC tips are welcome ", {
     board: 'study', hoursAgo: 12, tip: true,
     replies: [anon('This saved my semester, thank you!')],
   }),
@@ -67,7 +67,7 @@ export const DEMO_POSTS = [
     board: 'clubs', hoursAgo: 20,
     replies: [nick('knight_f3', 'Иә, 19:00-де студенттер үйінде. Тіркелу сол жерде.')],
   }),
-  nick('quiet_please', 'To whoever plays drums at 2am on floor 5: we hear you. We all hear you. 🥁', {
+  nick('quiet_please', 'To whoever plays drums at 2am on floor 5: we hear you. We all hear you. ', {
     board: 'dorms', hoursAgo: 26,
   }),
   demo('Aigerim', 'aigerim', 'Lost a black umbrella in lecture hall A yesterday. If you found it, please leave it at the front desk. Thanks!', {

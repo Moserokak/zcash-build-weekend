@@ -60,7 +60,7 @@
     acc.textContent = '';
     if (me.user) {
       const span = document.createElement('span');
-      span.textContent = (me.user.demo ? 'DEMO · ' : '✅ ') + (me.user.name || me.user.username);
+      span.textContent = (me.user.demo ? 'DEMO · ' : '') + (me.user.name || me.user.username);
       const out = document.createElement('button');
       out.className = 'ghost';
       out.textContent = t('account.signOut');
@@ -260,7 +260,7 @@
       const original = showOriginal.has(p.id);
       bodyEl.textContent = original ? p.body : text;
       bodyEl.lang = original ? from : to;
-      note.textContent = '🌐 ' + t('tr.from.' + from) + ' · ';
+      note.textContent = t('tr.from.' + from) + ' · ';
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'link-btn';
@@ -286,7 +286,7 @@
     if (isReply) {
       tag.remove();
     } else {
-      tag.textContent = `${boardIcon(p.board)} ${t('board.' + (p.board || 'campus'))}`;
+      tag.textContent = t('board.' + (p.board || 'campus'));
       tag.classList.add('tab-' + (p.board || 'campus'));
     }
     const lock = li.querySelector('.lock-tag');
@@ -406,13 +406,12 @@
   // ---------- boards
   // Keep the ids in sync with BOARDS in src/validate.js.
   const BOARDS = [
-    { id: 'campus', icon: '🏛' },
-    { id: 'study', icon: '📚' },
-    { id: 'dorms', icon: '🛏' },
-    { id: 'market', icon: '🛒' },
-    { id: 'clubs', icon: '🎉' },
+    { id: 'campus', icon: '' },
+    { id: 'study', icon: '' },
+    { id: 'dorms', icon: '' },
+    { id: 'market', icon: '' },
+    { id: 'clubs', icon: '' },
   ];
-  const boardIcon = (id) => (BOARDS.find((b) => b.id === id) || BOARDS[0]).icon;
   let currentBoard = null; // null = all boards
   let composeBoard = 'campus';
   let boardCounts = {};
@@ -423,14 +422,14 @@
     nav.textContent = '';
     nav.setAttribute('aria-label', t('boards.label'));
     const total = Object.values(boardCounts).reduce((a, b) => a + b, 0);
-    for (const b of [{ id: null, icon: '✦' }, ...BOARDS]) {
+    for (const b of [{ id: null, icon: '' }, ...BOARDS]) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'tab tab-' + (b.id || 'all');
       btn.setAttribute('aria-pressed', String(currentBoard === b.id));
       const n = b.id ? boardCounts[b.id] || 0 : total;
       const label = document.createElement('span');
-      label.textContent = `${b.icon} ${t('board.' + (b.id || 'all'))}`;
+      label.textContent = t('board.' + (b.id || 'all'));
       const count = document.createElement('span');
       count.className = 'tab-count';
       count.textContent = String(n);
@@ -452,7 +451,7 @@
       btn.type = 'button';
       btn.className = 'chip tab-' + b.id;
       btn.setAttribute('aria-pressed', String(composeBoard === b.id));
-      btn.textContent = `${b.icon} ${t('board.' + b.id)}`;
+      btn.textContent = t('board.' + b.id);
       btn.onclick = () => { composeBoard = b.id; renderBoardPick(); };
       box.append(btn);
     }
@@ -748,7 +747,7 @@
       // Show the new post where it lives (and refresh the board counters).
       if (currentBoard && currentBoard !== post.board) currentBoard = post.board;
       await loadFeed();
-      // The new post pops in; a verified-only thread gets its 🔒 stamped on.
+      // The new post pops in; a verified-only thread gets its lock tag stamped on.
       const li = document.querySelector(`.feed > .post[data-id="${post.id}"]`);
       if (li) {
         li.classList.add(post.verifiedOnly ? 'stamp-in' : 'pop-in');

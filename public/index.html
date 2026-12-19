@@ -12,7 +12,7 @@
 <div class="sky" aria-hidden="true"><i class="stars s1"></i><i class="stars s2"></i><i class="stars s3"></i></div>
 <header class="top">
   <nav class="wrap nav">
-    <a class="brand" href="/"><span class="brand-mark">✧</span> Campus Board</a>
+    <a class="brand" href="/">Campus Board</a>
     <div class="top-right">
       <div id="lang-switch" class="lang-switch" role="group" aria-label="Language"></div>
       <div id="account" class="account"></div>
@@ -43,25 +43,22 @@
     <fieldset class="identities">
       <legend data-i18n="compose.postAs">Post as</legend>
       <label class="identity">
-        <input type="radio" name="identity" value="anonymous" checked>
-        <span class="icon">🕶</span><b data-i18n="id.anonymous">Anonymous</b>
+        <input type="radio" name="identity" value="anonymous" checked><b data-i18n="id.anonymous">Anonymous</b>
         <small data-i18n="id.anonymous.desc">No name. Nothing about you is stored with the post.</small>
       </label>
       <label class="identity">
-        <input type="radio" name="identity" value="pseudonym">
-        <span class="icon">🎭</span><b data-i18n="id.pseudonym">Pseudonym</b>
+        <input type="radio" name="identity" value="pseudonym"><b data-i18n="id.pseudonym">Pseudonym</b>
         <small data-i18n="id.pseudonym.desc">Any nickname. Not linked to your wallet.</small>
       </label>
       <label class="identity">
-        <input type="radio" name="identity" value="zcashme">
-        <span class="icon">✅</span><b data-i18n="id.zcashme">Verified Zcash</b>
+        <input type="radio" name="identity" value="zcashme"><b data-i18n="id.zcashme">Verified Zcash</b>
         <small data-i18n="id.zcashme.desc">Proven wallet owner via ZcashMe. Readers can tip you.</small>
       </label>
     </fieldset>
 
     <label class="lock-pick">
       <input type="checkbox" id="verified-only">
-      <span data-i18n="compose.verifiedOnly">🔒 Only verified accounts can reply</span>
+      <span data-i18n="compose.verifiedOnly">Only verified accounts can reply</span>
     </label>
 
     <div id="pseudonym-fields" class="extra" hidden>
@@ -101,7 +98,7 @@
 <dialog id="tip-dialog">
   <form method="dialog" class="tip">
     <h3 id="tip-title">Tip in ZEC</h3>
-    <p id="tip-warning" class="warning" hidden data-i18n="tip.warning">⚠ This address was typed by the author and is not verified.</p>
+    <p id="tip-warning" class="warning" hidden data-i18n="tip.warning">This address was typed by the author and is not verified.</p>
     <p id="tip-zm" class="zm-note" hidden></p>
     <div id="tip-zm-links" class="zm-links" hidden></div>
     <div class="tip-amount-row">
@@ -168,11 +165,11 @@
     <p class="post-body"></p>
     <div class="translation" hidden></div>
     <div class="post-actions">
-      <button class="tip-btn ghost" hidden>💛 Tip</button>
-      <button class="translate-btn ghost" hidden>🌐 Translate</button>
-      <button class="seal-btn ghost" hidden>🔏 Seal on Zcash</button>
-      <button class="reply-btn ghost" aria-expanded="false">💬 Reply</button>
-      <button class="report-btn ghost">⚑ Report</button>
+      <button class="tip-btn ghost" hidden>Tip</button>
+      <button class="translate-btn ghost" hidden>Translate</button>
+      <button class="seal-btn ghost" hidden>Seal on Zcash</button>
+      <button class="reply-btn ghost" aria-expanded="false">Reply</button>
+      <button class="report-btn ghost">Report</button>
     </div>
     <div class="talk" hidden></div>
     <ol class="replies"></ol>

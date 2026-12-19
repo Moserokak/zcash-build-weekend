@@ -503,3 +503,115 @@ h1 em { color: rgba(255, 255, 255, .45); }
 /* no background glows: pure black behind the stars and the glass */
 .sky { background: #000; }
 .sky::before, .sky::after { display: none; }
+
+/* ---------- more stars: five layers, small to bright, slow drift and twinkle */
+.s1 { opacity: 1; background-size: 300px 300px; animation: drift 260s linear infinite;
+  background-image:
+    radial-gradient(1px 1px at 0px 276px, rgba(255,255,255,0.47), transparent),
+    radial-gradient(1px 1px at 63px 219px, rgba(255,255,255,0.56), transparent),
+    radial-gradient(1px 1px at 99px 226px, rgba(255,255,255,0.65), transparent),
+    radial-gradient(1px 1px at 163px 205px, rgba(255,255,255,0.60), transparent),
+    radial-gradient(1px 1px at 245px 73px, rgba(255,255,255,0.50), transparent),
+    radial-gradient(1px 1px at 212px 209px, rgba(255,255,255,0.37), transparent),
+    radial-gradient(1px 1px at 205px 140px, rgba(255,255,255,0.72), transparent),
+    radial-gradient(1px 1px at 242px 37px, rgba(255,255,255,0.56), transparent),
+    radial-gradient(1px 1px at 277px 207px, rgba(255,255,255,0.61), transparent),
+    radial-gradient(1px 1px at 173px 274px, rgba(255,255,255,0.71), transparent),
+    radial-gradient(1px 1px at 112px 101px, rgba(255,255,255,0.68), transparent),
+    radial-gradient(1px 1px at 100px 46px, rgba(255,255,255,0.47), transparent),
+    radial-gradient(1px 1px at 129px 88px, rgba(255,255,255,0.72), transparent),
+    radial-gradient(1px 1px at 167px 219px, rgba(255,255,255,0.70), transparent),
+    radial-gradient(1px 1px at 18px 82px, rgba(255,255,255,0.57), transparent),
+    radial-gradient(1px 1px at 153px 126px, rgba(255,255,255,0.43), transparent),
+    radial-gradient(1px 1px at 273px 16px, rgba(255,255,255,0.50), transparent),
+    radial-gradient(1px 1px at 103px 199px, rgba(255,255,255,0.72), transparent),
+    radial-gradient(1px 1px at 154px 50px, rgba(255,255,255,0.51), transparent),
+    radial-gradient(1px 1px at 85px 109px, rgba(255,255,255,0.52), transparent),
+    radial-gradient(1px 1px at 100px 159px, rgba(255,255,255,0.60), transparent),
+    radial-gradient(1px 1px at 70px 272px, rgba(255,255,255,0.53), transparent),
+    radial-gradient(1px 1px at 259px 191px, rgba(255,255,255,0.60), transparent),
+    radial-gradient(1px 1px at 155px 151px, rgba(255,255,255,0.63), transparent),
+    radial-gradient(1px 1px at 282px 119px, rgba(255,255,255,0.63), transparent),
+    radial-gradient(1px 1px at 75px 176px, rgba(255,255,255,0.49), transparent); }
+.s2 { opacity: 1; background-size: 520px 520px; animation: drift 380s linear infinite reverse;
+  background-image:
+    radial-gradient(1.5px 1.5px at 172px 204px, rgba(255,255,255,0.82), transparent),
+    radial-gradient(1.5px 1.5px at 456px 58px, rgba(255,255,255,0.83), transparent),
+    radial-gradient(1.5px 1.5px at 40px 212px, rgba(255,255,255,0.56), transparent),
+    radial-gradient(1.5px 1.5px at 40px 518px, rgba(255,255,255,0.59), transparent),
+    radial-gradient(1.5px 1.5px at 329px 75px, rgba(255,255,255,0.68), transparent),
+    radial-gradient(1.5px 1.5px at 308px 72px, rgba(255,255,255,0.87), transparent),
+    radial-gradient(1.5px 1.5px at 460px 463px, rgba(255,255,255,0.85), transparent),
+    radial-gradient(1.5px 1.5px at 472px 396px, rgba(255,255,255,0.61), transparent),
+    radial-gradient(1.5px 1.5px at 5px 129px, rgba(255,255,255,0.53), transparent),
+    radial-gradient(1.5px 1.5px at 1px 321px, rgba(255,255,255,0.59), transparent),
+    radial-gradient(1.5px 1.5px at 385px 254px, rgba(255,255,255,0.78), transparent),
+    radial-gradient(1.5px 1.5px at 124px 459px, rgba(255,255,255,0.59), transparent),
+    radial-gradient(1.5px 1.5px at 194px 465px, rgba(255,255,255,0.55), transparent),
+    radial-gradient(1.5px 1.5px at 254px 2px, rgba(255,255,255,0.87), transparent),
+    radial-gradient(1.5px 1.5px at 331px 480px, rgba(255,255,255,0.51), transparent),
+    radial-gradient(1.5px 1.5px at 468px 98px, rgba(255,255,255,0.89), transparent),
+    radial-gradient(1.5px 1.5px at 294px 353px, rgba(255,255,255,0.61), transparent),
+    radial-gradient(1.5px 1.5px at 116px 109px, rgba(255,255,255,0.73), transparent); }
+.s3 { display: block; opacity: 1; background-size: 760px 760px; animation: twinkle 5s ease-in-out infinite, drift 520s linear infinite;
+  background-image:
+    radial-gradient(2px 2px at 40px 585px, rgba(255,255,255,0.93), transparent),
+    radial-gradient(2px 2px at 543px 379px, rgba(255,255,255,0.76), transparent),
+    radial-gradient(2px 2px at 84px 698px, rgba(255,255,255,0.78), transparent),
+    radial-gradient(2px 2px at 523px 679px, rgba(255,255,255,0.76), transparent),
+    radial-gradient(2px 2px at 671px 655px, rgba(255,255,255,1.00), transparent),
+    radial-gradient(2px 2px at 725px 581px, rgba(255,255,255,0.85), transparent),
+    radial-gradient(2px 2px at 189px 553px, rgba(255,255,255,0.97), transparent),
+    radial-gradient(2px 2px at 303px 178px, rgba(255,255,255,0.85), transparent),
+    radial-gradient(2px 2px at 674px 425px, rgba(255,255,255,0.84), transparent),
+    radial-gradient(2px 2px at 472px 559px, rgba(255,255,255,0.83), transparent); }
+.s4 { background-size: 900px 900px; animation: twinkle 7s ease-in-out infinite -3s, drift 600s linear infinite reverse;
+  background-image:
+    radial-gradient(2.6px 2.6px at 653px 380px, rgba(255,255,255,0.84), transparent),
+    radial-gradient(2.6px 2.6px at 281px 887px, rgba(255,255,255,1.00), transparent),
+    radial-gradient(2.6px 2.6px at 569px 785px, rgba(255,255,255,0.98), transparent),
+    radial-gradient(2.6px 2.6px at 180px 581px, rgba(255,255,255,0.83), transparent),
+    radial-gradient(2.6px 2.6px at 448px 502px, rgba(255,255,255,0.95), transparent),
+    radial-gradient(2.6px 2.6px at 851px 434px, rgba(255,255,255,0.84), transparent),
+    radial-gradient(2.6px 2.6px at 402px 149px, rgba(255,255,255,0.93), transparent); }
+.s5 { background-size: 200px 200px; opacity: .55; animation: drift 200s linear infinite;
+  background-image:
+    radial-gradient(0.8px 0.8px at 104px 112px, rgba(255,255,255,0.43), transparent),
+    radial-gradient(0.8px 0.8px at 151px 72px, rgba(255,255,255,0.51), transparent),
+    radial-gradient(0.8px 0.8px at 5px 60px, rgba(255,255,255,0.44), transparent),
+    radial-gradient(0.8px 0.8px at 41px 145px, rgba(255,255,255,0.35), transparent),
+    radial-gradient(0.8px 0.8px at 47px 132px, rgba(255,255,255,0.40), transparent),
+    radial-gradient(0.8px 0.8px at 15px 155px, rgba(255,255,255,0.54), transparent),
+    radial-gradient(0.8px 0.8px at 183px 182px, rgba(255,255,255,0.49), transparent),
+    radial-gradient(0.8px 0.8px at 192px 5px, rgba(255,255,255,0.52), transparent),
+    radial-gradient(0.8px 0.8px at 120px 145px, rgba(255,255,255,0.56), transparent),
+    radial-gradient(0.8px 0.8px at 7px 27px, rgba(255,255,255,0.28), transparent),
+    radial-gradient(0.8px 0.8px at 22px 17px, rgba(255,255,255,0.25), transparent),
+    radial-gradient(0.8px 0.8px at 121px 189px, rgba(255,255,255,0.32), transparent),
+    radial-gradient(0.8px 0.8px at 27px 40px, rgba(255,255,255,0.49), transparent),
+    radial-gradient(0.8px 0.8px at 49px 91px, rgba(255,255,255,0.60), transparent); }
+@keyframes twinkle { 50% { opacity: .4; } }
+
+/* ---------- more liquid glass: a light rim around every glass panel, stronger sheen */
+:root {
+  --lg-fill: linear-gradient(135deg, rgba(255, 255, 255, .075) 0%, rgba(255, 255, 255, .02) 45%, rgba(255, 255, 255, .045) 100%);
+  --lg-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -1px 0 rgba(255, 255, 255, .05), inset 0 0 24px rgba(255, 255, 255, .025), 0 30px 80px -30px rgba(0, 0, 0, 1);
+  --lg-blur: blur(28px) saturate(190%) brightness(1.08);
+}
+.card, .hero-points li, .board-tabs, .lang-switch, .navbar .account .button, dialog { position: relative; }
+.card::after, .hero-points li::after, .board-tabs::after, dialog::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .06) 32%, rgba(255, 255, 255, .02) 62%, rgba(255, 255, 255, .22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.card, .hero-points li, .board-tabs { border-color: rgba(255, 255, 255, .06); }
+.card::before { background: radial-gradient(120% 70% at 12% -15%, rgba(255, 255, 255, .14), transparent 55%), radial-gradient(70% 50% at 105% 115%, rgba(255, 255, 255, .06), transparent 60%); transition: opacity .3s; }
+.hero-points li { overflow: hidden; }
+.hero-points li::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 80% at 10% -20%, rgba(255, 255, 255, .12), transparent 55%); }
+.feed > .post { transition: transform .35s var(--ease), border-color .25s; }
+.feed > .post:hover { transform: translateY(-2px); }
+.badge, .board-tag, .lock-tag, .zm-link, .seal-tag, .eyebrow { background: rgba(255, 255, 255, .04); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.navbar { background: linear-gradient(180deg, rgba(10, 10, 14, .55), rgba(10, 10, 14, .35)); box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .05), 0 10px 40px -20px rgba(0, 0, 0, .9); }
+
+.replies .post.card::after { display: none; }

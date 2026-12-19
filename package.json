@@ -8,7 +8,8 @@
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "test": "node --test test/",
-    "seed": "node --env-file-if-exists=.env scripts/demo-content.js"
+    "seed": "node --env-file-if-exists=.env scripts/demo-content.js",
+    "verify": "node scripts/verify-proof.js"
   },
   "engines": {
     "node": ">=22.13"

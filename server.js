@@ -13,6 +13,7 @@ import { createOidcClient } from './src/oidc.js';
 import { createSessionStore } from './src/sessions.js';
 import { createRateLimiter } from './src/ratelimit.js';
 import { createZcashMeDirectory, parseZcashMeHandle } from './src/zcashme-directory.js';
+import { createRates } from './src/rates.js';
 import { sealCanonical, sealHash, sealMemo, cleanTxid, explorerTxUrl } from './src/seal.js';
 import { cleanBody, cleanPseudonym, cleanTipAddress, cleanPictureUrl, cleanBoard, BOARDS, ZcashUtils } from './src/validate.js';
 
@@ -46,6 +47,9 @@ export function loadConfig(env = process.env) {
     // published so anyone can read the memos). Without it, verified authors seal to their own address.
     sealAddress: env.SEAL_ADDRESS || '',
     sealAmount: env.SEAL_AMOUNT || '0.0001',
+    // ZEC price in tenge for tips sized in ₸ (server-side CoinGecko, cached 10 min).
+    rateUrl: env.RATE_URL || undefined,
+    rateFallbackKzt: Number(env.ZEC_KZT_FALLBACK) || 0,
   };
 }
 
@@ -85,6 +89,7 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     googleUrl: config.googleTranslateUrl, mymemoryUrl: config.mymemoryUrl, fetchImpl,
   });
   const directory = createZcashMeDirectory({ baseUrl: config.zcashmeDirectoryUrl, fetchImpl });
+  const rates = createRates({ url: config.rateUrl, fetchImpl, fallbackKzt: config.rateFallbackKzt });
   const lookupLimiter = createRateLimiter({ limit: 120, windowMs: 3600_000, secret: config.secret });
   const translating = new Map(); // "postId:lang" -> Promise, so parallel readers share one provider call
   const demoAddress = ZcashUtils.bech32Encode('utest', Array.from({ length: 140 }, (_, i) => (i * 13 + 5) % 32), 'bech32m');
@@ -219,6 +224,35 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     if (!addr) return null;
     const info = await ZcashUtils.inspectAddress(addr);
     return info.valid && info.shielded ? { address: addr, network: info.network, kind: config.sealAddress ? 'board' : 'author' } : null;
+  }
+
+  // GET /api/rate -> ZEC price in KZT/USD (the reader's browser never calls a price API itself).
+  async function getRate(req, res) {
+    const r = await rates.get();
+    if (!r) return send(res, 503, { error: 'Exchange rate unavailable' });
+    return send(res, 200, { zecKzt: r.kzt, zecUsd: r.usd, source: r.source, at: r.at });
+  }
+
+  // GET /api/posts/:id/proof -> a self-contained JSON file anyone can check offline (npm run verify -- file.json).
+  async function getProof(req, res, id) {
+    const row = db.getPost(id);
+    if (!row || row.hidden || !row.seal_txid) return send(res, 404, { error: 'Post not found' });
+    const info = await ZcashUtils.inspectAddress(row.seal_address);
+    const proof = {
+      format: 'campus-board-seal-proof-v1',
+      post: { id: row.id, createdAt: row.created_at, identity: row.identity_type, username: row.username || '', body: row.body },
+      canonical: sealCanonical(row),
+      sha256: row.seal_hash,
+      memo: sealMemo(row.id, row.seal_hash),
+      zcash: { txid: row.seal_txid, network: info.network, receivingAddress: row.seal_address, explorer: explorerTxUrl(info.network, row.seal_txid) },
+      howToVerify: [
+        'Recompute sha256(canonical) and compare it with "sha256" (npm run verify -- this-file.json).',
+        'Check that "canonical" is built from "post" (same command).',
+        'Open the transaction in a Zcash wallet that holds the viewing key of receivingAddress: its memo must equal "memo".',
+      ],
+      sealedAt: row.sealed_at,
+    };
+    return send(res, 200, proof, { 'content-disposition': `attachment; filename="campus-board-seal-${row.id}.json"` });
   }
 
   // GET /api/posts/:id/seal -> fingerprint, memo and where to send the seal transaction.
@@ -398,6 +432,9 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
       const sm = path.match(/^\/api\/posts\/(\d+)\/seal$/);
       if (sm && req.method === 'GET') return await getSeal(req, res, Number(sm[1]));
       if (sm && req.method === 'POST') return await postSeal(req, res, Number(sm[1]));
+      const pm = path.match(/^\/api\/posts\/(\d+)\/proof$/);
+      if (pm && req.method === 'GET') return await getProof(req, res, Number(pm[1]));
+      if (path === '/api/rate' && req.method === 'GET') return await getRate(req, res);
       if (path === '/api/me' && req.method === 'GET') return me(req, res);
       const zm = path.match(/^\/api\/zcashme\/([^/]+)$/);
       if (zm && req.method === 'GET') return await zcashMeLookup(req, res, decodeURIComponent(zm[1]));

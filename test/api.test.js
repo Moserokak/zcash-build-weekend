@@ -4,6 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { createApp, loadConfig } from '../server.js';
 import { ZcashUtils as Z } from '../src/validate.js';
 
@@ -47,6 +48,7 @@ function startMock() {
       if (j.q.includes('FAIL')) return json(500, {});
       return json(200, { data: { translations: [{ translatedText: `[${j.source}>${j.target}] ${j.q}` }] } });
     }
+    if (u.pathname === '/rate') return json(200, { zcash: { kzt: 310160, usd: 666.17 } }); // mock CoinGecko
     if (u.pathname.startsWith('/api/lookup/')) { // mock zcash.me public directory
       zmCalls++;
       const name = decodeURIComponent(u.pathname.slice(12));
@@ -71,7 +73,7 @@ let app, base;
 before(async () => {
   await startMock();
   const port = 0;
-  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google', ZCASHME_DIRECTORY_URL: mockUrl, SEAL_ADDRESS: UA });
+  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google', ZCASHME_DIRECTORY_URL: mockUrl, SEAL_ADDRESS: UA, RATE_URL: mockUrl + '/rate' });
   app = createApp(cfg);
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
@@ -345,9 +347,36 @@ test('sealed answers: only the author attaches a txid, once; tampering with the 
   assert.equal(check.seal.intact, false);
   assert.equal(check.memo, `CampusBoard seal #${post.id} sha256:${info.hash}`, 'memo still shows the sealed fingerprint');
 
+  // The downloadable proof checks out offline with the verify script (until the text was tampered with above).
+  const proofRes = await other(`/api/posts/${post.id}/proof`);
+  assert.equal(proofRes.status, 200);
+  assert.match(proofRes.headers.get('content-disposition'), /campus-board-seal-\d+\.json/);
+  const proof = proofRes.json;
+  assert.equal(proof.sha256, info.hash);
+  assert.equal(proof.zcash.txid, txid);
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const dir = mkdtempSync(join(tmpdir(), 'cb-proof-'));
+  const good = { ...proof, post: { ...proof.post, body: 'Exams are NOT moved. Official.' } };
+  good.canonical = JSON.stringify(['campus-board-seal-v1', good.post.id, good.post.createdAt, good.post.identity, good.post.username, good.post.body]);
+  writeFileSync(join(dir, 'good.json'), JSON.stringify(good));
+  const out = execFileSync(process.execPath, ['scripts/verify-proof.js', join(dir, 'good.json')], { encoding: 'utf8' });
+  assert.doesNotMatch(out, /❌/);
+  writeFileSync(join(dir, 'bad.json'), JSON.stringify(proof)); // body was changed in the DB, fingerprint was not
+  assert.throws(() => execFileSync(process.execPath, ['scripts/verify-proof.js', join(dir, 'bad.json')], { stdio: 'pipe' }), 'tampered proof fails');
+  assert.equal((await other(`/api/posts/999999/proof`)).status, 404);
+
   // Anonymous and pseudonymous posts have no account to prove authorship: they cannot be sealed.
   const anon = (await other('/api/posts', { method: 'POST', body: { body: 'anon', identity: 'anonymous' } })).json.post;
   assert.equal((await other(`/api/posts/${anon.id}/seal`, { method: 'POST', body: { txid } })).status, 403);
+});
+
+test('GET /api/rate returns the server-side ZEC price in tenge', async () => {
+  const r = await client()('/api/rate');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.zecKzt, 310160);
+  assert.equal(r.json.source, 'coingecko');
 });
 
 test('replies to missing or hidden posts are rejected', async () => {

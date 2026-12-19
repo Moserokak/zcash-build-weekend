@@ -484,6 +484,14 @@
   function openTip(p) {
     tipPost = p;
     renderTipTitle();
+    renderTipNotes(p);
+    setTipCurrency(tipCur, true);
+    updateTip();
+    $('tip-dialog').showModal();
+    loadRate();
+  }
+
+  function renderTipNotes(p) {
     const zmNote = $('tip-zm');
     if (p.tipProfile) {
       $('tip-warning').hidden = true;
@@ -494,18 +502,81 @@
       zmNote.hidden = true;
       $('tip-warning').hidden = p.tipAddressVerified;
     }
-    $('tip-amount').value = '0.01';
+    const linksBox = $('tip-zm-links');
+    linksBox.hidden = true; linksBox.textContent = '';
+    if (p.tipProfile) loadZmLinks(p.tipProfile.username, linksBox);
+  }
+
+  // ---- tip amount in tenge (rate comes from our server, cached there)
+  let tipCur = 'kzt'; let rate = null; let rateLoading = null;
+  function fmtNum(n, max = 0) { return Number(n).toLocaleString(I.locale, { maximumFractionDigits: max }); }
+  function kztToZec(kzt, r) {
+    if (!(kzt > 0) || !(r > 0)) return null;
+    const zat = Math.max(1, Math.round((kzt / r) * 1e8));
+    return (zat / 1e8).toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  async function loadRate() {
+    if (rate) return;
+    rateLoading ||= api('/api/rate').then((r) => { rate = r; }).catch(() => { rate = null; if (tipCur === 'kzt') setTipCurrency('zec'); });
+    await rateLoading; rateLoading = null;
+    if (!rate && tipCur === 'kzt') setTipCurrency('zec');
     updateTip();
-    $('tip-dialog').showModal();
+  }
+  function setTipCurrency(cur, initial = false) {
+    const input = $('tip-amount');
+    if (!initial && cur !== tipCur && rate) {
+      const v = Number(input.value);
+      input.value = cur === 'kzt' ? String(Math.round(v * rate.zecKzt)) : (kztToZec(v, rate.zecKzt) || '0.01');
+    } else if (initial || !rate) input.value = cur === 'kzt' ? '1000' : '0.01';
+    tipCur = cur;
+    input.step = cur === 'kzt' ? '100' : '0.0001';
+    input.min = cur === 'kzt' ? '1' : '0.0001';
+    $('tip-amount-label').textContent = t(cur === 'kzt' ? 'tip.amountKzt' : 'tip.amount');
+    document.querySelectorAll('.cur').forEach((b) => b.classList.toggle('active', b.dataset.cur === cur));
+    if (!initial) updateTip();
+  }
+  function tipZecAmount() {
+    const v = $('tip-amount').value;
+    if (tipCur === 'zec') return v;
+    return rate ? kztToZec(Number(v), rate.zecKzt) : null;
+  }
+  async function loadZmLinks(name, box) {
+    try {
+      const { profile } = await api('/api/zcashme/' + encodeURIComponent(name));
+      if (!profile.links.length && !profile.displayName) return;
+      box.textContent = '';
+      const head = document.createElement('span');
+      head.textContent = (profile.displayName ? profile.displayName + ' · ' : '') + (profile.links.length ? t('tip.zmLinks') + ' ' : '');
+      box.append(head);
+      for (const l of profile.links) {
+        const a = document.createElement('a');
+        a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = (l.platform ? l.platform + ': ' : '') + (l.label || l.url.replace(/^https:\/\//, ''));
+        box.append(a);
+      }
+      box.hidden = false;
+    } catch { /* the chip and the note already say where tips go */ }
   }
 
   function updateTip() {
     if (!tipPost) return;
+    const conv = $('tip-conv');
+    if (rate) {
+      const zec = tipZecAmount();
+      const r = fmtNum(rate.zecKzt);
+      const line = tipCur === 'kzt'
+        ? t('tip.convKzt', { zec: zec || '—', rate: r })
+        : t('tip.conv', { kzt: fmtNum(Number($('tip-amount').value) * rate.zecKzt), rate: r });
+      conv.textContent = line + ' — ' + t('tip.convNote', { source: rate.source === 'coingecko' ? 'CoinGecko' : 'fallback' });
+      conv.hidden = false;
+    } else if (tipCur === 'zec' && rateLoading === null) {
+      conv.hidden = true;
+    }
     try {
       // The memo stays in English on purpose: it is read by the author's wallet, not by this page.
       const uri = Z.buildPaymentUri({
         address: tipPost.tipAddress,
-        amount: $('tip-amount').value,
+        amount: tipZecAmount() || '',
         memo: `Tip for Campus Board post #${tipPost.id}`,
       });
       $('tip-uri').value = uri;
@@ -597,6 +668,9 @@
       $('seal-try').value = JSON.parse(s.canonical)[5];
       $('seal-memo-help').textContent = t('seal.memoHelp');
       $('seal-memo').textContent = s.memo;
+      $('seal-proof').href = `/api/posts/${sealPost.id}/proof`;
+      $('seal-proof').textContent = t('seal.proof');
+      $('seal-proof-help').textContent = t('seal.proofHelp');
       checkSealText();
     }
   }
@@ -694,6 +768,10 @@
     renderAccount();
     onIdentityChange();
     renderTipTitle();
+    if (tipPost && $('tip-dialog').open) {
+      renderTipNotes(tipPost);
+      $('tip-amount-label').textContent = t(tipCur === 'kzt' ? 'tip.amountKzt' : 'tip.amount');
+    }
     if (tipPost) updateTip();
     if (sealInfo && $('seal-dialog').open) renderSeal();
     $('compose-error').textContent = '';
@@ -729,6 +807,7 @@
     $('refresh').addEventListener('click', () => loadFeed());
     $('tip-amount').addEventListener('input', updateTip);
     $('seal-try').addEventListener('input', checkSealText);
+    document.querySelectorAll('.cur').forEach((b) => b.addEventListener('click', () => setTipCurrency(b.dataset.cur)));
     $('seal-save').addEventListener('click', saveSeal);
     await loadFeed();
     if (replyAfter && me.user) {

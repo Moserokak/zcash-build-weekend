@@ -117,6 +117,28 @@ test('zcash.me: handle parsing and directory lookups (cache, outages not cached,
   assert.equal(dir.profileUrl('yoshi'), 'https://dir.test/yoshi');
 });
 
+test('ZEC/KZT rate: live value cached, stale kept over fallback, tenge converted to whole zatoshis', async () => {
+  const { createRates, kztToZec } = await import('../src/rates.js');
+  let calls = 0; let mode = 'ok';
+  const fetchImpl = async () => {
+    calls++;
+    if (mode === 'down') throw new Error('offline');
+    return new Response(JSON.stringify({ zcash: { kzt: 310160, usd: 666.17 } }), { status: 200 });
+  };
+  const r = createRates({ fetchImpl, ttlMs: 0, fallbackKzt: 250000 });
+  assert.equal((await r.get()).kzt, 310160);
+  mode = 'down';
+  const stale = await r.get();
+  assert.equal(stale.kzt, 310160, 'an outage keeps the last live rate, not the fallback');
+  assert.equal(calls, 2);
+  const onlyFallback = createRates({ fetchImpl, fallbackKzt: 250000 });
+  assert.deepEqual([(await onlyFallback.get()).kzt, (await onlyFallback.get()).source], [250000, 'fallback']);
+  assert.equal(await createRates({ fetchImpl }).get(), null, 'no rate at all -> null');
+  assert.equal(kztToZec(1000, 310160), '0.00322414');
+  assert.equal(kztToZec(0.0001, 310160), '0.00000001', 'never below 1 zatoshi');
+  assert.equal(kztToZec(0, 310160), null);
+});
+
 test('demo seed: valid content, honest identities, no invented tip addresses', async () => {
   const { seed, DEMO_POSTS } = await import('../scripts/demo-content.js');
   const { BOARDS } = await import('../src/validate.js');

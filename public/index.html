@@ -99,7 +99,15 @@
     <h3 id="tip-title">Tip in ZEC</h3>
     <p id="tip-warning" class="warning" hidden data-i18n="tip.warning">⚠ This address was typed by the author and is not verified.</p>
     <p id="tip-zm" class="zm-note" hidden></p>
-    <label><span data-i18n="tip.amount">Amount (ZEC)</span> <input id="tip-amount" type="number" min="0.0001" step="0.0001" value="0.01"></label>
+    <div id="tip-zm-links" class="zm-links" hidden></div>
+    <div class="tip-amount-row">
+      <label><span id="tip-amount-label">Amount (ZEC)</span> <input id="tip-amount" type="number" min="0.0001" step="0.0001" value="0.01"></label>
+      <div class="cur-pick" role="group" aria-label="Currency">
+        <button type="button" class="cur" data-cur="kzt">₸ KZT</button>
+        <button type="button" class="cur" data-cur="zec">ZEC</button>
+      </div>
+    </div>
+    <p id="tip-conv" class="tip-conv small" hidden></p>
     <div id="tip-qr" class="qr"></div>
     <textarea id="tip-uri" readonly rows="3"></textarea>
     <p class="muted small" data-i18n="tip.help">Scan with a Zcash wallet (Zashi/Zodl, Zingo, Zkool…). The payment and memo are shielded: only the author can see who paid or what the memo says. This site never touches your funds.</p>
@@ -135,6 +143,7 @@
       <div id="seal-result" class="seal-result"></div>
       <p id="seal-memo-help" class="muted small"></p>
       <code id="seal-memo" class="seal-hash"></code>
+      <p class="small"><a id="seal-proof" class="button ghost" href="#" download></a> <span id="seal-proof-help" class="muted"></span></p>
     </div>
     <div class="row"><button value="close" class="ghost" id="seal-close"></button></div>
   </form>

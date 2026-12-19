@@ -343,3 +343,15 @@ footer a { color: inherit; font-weight: 700; }
   .feed > .post.stamp-in, .feed > .post.stamp-in .lock-tag, .feed > .post.pop-in, .reply-locked.shake { animation: none; }
   .feed > .post.stamp-in::after { display: none; }
 }
+
+/* ---------- zcash.me directory */
+.zm-link { font: 700 11px/1 var(--display); padding: 5px 9px; border: 1.5px solid var(--ink); border-radius: 999px; color: var(--ink); text-decoration: none; background: #fff; }
+.zm-link:hover { background: var(--zec-soft); }
+.zm-link.zm-ok { background: var(--mint); }
+.zm-link.zm-warn { background: #fff3c4; }
+.zm-preview { margin: 8px 0 4px; padding: 8px 12px; border: 2px dashed var(--ink); border-radius: 12px; font-size: 14px; font-weight: 600; background: #fff; word-break: break-word; }
+.zm-preview.zm-ok { border-style: solid; background: var(--mint); }
+.zm-preview.zm-warn { border-style: solid; background: #fff3c4; }
+.zm-preview.zm-bad { border-color: var(--bad); color: var(--bad); }
+.zm-note { margin: 0 0 10px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--mint); font-size: 14px; font-weight: 600; }
+.zm-note.warning { background: #fff3c4; }

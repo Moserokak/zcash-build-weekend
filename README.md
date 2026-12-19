@@ -3,6 +3,25 @@
 > **Category:** II · Identity, Access & Communication
 > **Network:** tips work with any shielded address (mainnet or testnet). ZcashMe sign-in is implemented for mainnet, but the hackathon demo uses the labelled demo account (see *ZcashMe status* below).
 
+## ⏱ Judge quickstart (1 minute)
+
+```
+git clone https://github.com/Moserokak/zcash-build-weekend.git && cd zcash-build-weekend
+cp .env.example .env          # then set DEMO_LOGIN=1 in .env
+npm run seed && npm start     # Node 22.13+, no npm install needed
+```
+Open http://localhost:3000 and try:
+
+| # | Do this | You should see |
+| --- | --- | --- |
+| 1 | Write a post, tick **🔒 Only verified accounts can reply**, publish | A "🔒 Verified replies only" stamp lands on the post |
+| 2 | Click **💬 Reply** on it | "Only verified accounts can reply here", with a sign-in button. The server returns 403 for any other reply |
+| 3 | Click **Use demo account**, reply | The reply goes through, labelled **DEMO (not verified)**, and the **Who's talking** bar appears |
+| 4 | Post as **Pseudonym** with tip address `zcash.me/yoshi` | A "💛 tips → zcash.me/yoshi ✓" chip; the tip address comes from the public zcash.me directory, not from what was typed |
+| 5 | Click **💛 Tip** | A ZIP-321 QR code with amount and memo, ready for any Zcash wallet |
+| 6 | Switch **РУС / ҚАЗ** | The whole page and the posts switch language |
+| 7 | `npm test` | `pass 36, fail 0` |
+
 A campus message board where every post chooses **how its author is identified**:
 
 | Level | What readers see | What the server stores |
@@ -16,6 +35,8 @@ Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam i
 Posts live on five **boards**: 🏛 Campus, 📚 Study, 🛏 Dorms, 🛒 Market and 🎉 Clubs & events, with a tab and a counter for each.
 
 Anyone can **reply** to a post, and each reply again picks its own identity level (so an anonymous question can get a verified answer that readers can tip).
+
+**💛 Tips to a zcash.me profile** (Identity): instead of pasting a long address, a pseudonymous author can write `zcash.me/name`. The server looks the name up in the public [zcash.me](https://zcash.me) directory (key-less `GET /api/lookup/{name}`, the same directory behind ZcashMe), stores the address that profile published there and shows *"💛 tips → zcash.me/name ✓"* (✓ = zcash.me says the owner verified that address). The compose form previews the profile before posting. This proves **where the money goes**, not who wrote the post, and the UI says exactly that, so naming someone else's profile gains nothing: the tips would go to them.
 
 **🔒 Verified-only threads** (Access): when posting, an author (even an anonymous one) can tick *"Only verified accounts can reply"*. The server then refuses every reply that does not come from a signed-in wallet: no anonymous or pseudonymous answers, even to a reply inside the thread. Useful when rumours spread ("Are exams really moved?") and you want answers only from people who stand behind them. Every thread with replies shows a **"Who's talking"** bar: how many replies come from verified, pseudonymous and anonymous voices, so readers can judge a discussion at a glance.
 
@@ -38,7 +59,7 @@ The interface is available in **English, Русский and Қазақша** (sw
   3. Readers see a badge that can't be faked (pseudonyms like "Verified Bob", "✓ Admin" are rejected) and can tip verified authors in ZEC.
 
 **Built before the event:** Everything up to commit `64873d3` was prepared on Dec 16–18, 2026, before Build Weekend (allowed by the rules). The commit history shows exactly what was added when.
-**Built during the event (Dec 19–20):** verified-only threads (with a sign-in button inside a locked thread and a "stamp" animation when one is opened), the "Who's talking" bar, the README notes on the ZcashMe status, the demo script and the video title slides (`/slides.html`).
+**Built during the event (Dec 19–20):** verified-only threads (with a sign-in button inside a locked thread and a "stamp" animation when one is opened), the "Who's talking" bar, the README notes on the ZcashMe status, the demo script and the video title slides (`/slides.html`), tips to a zcash.me profile, and the judge quickstart.
 **Reused code / libraries:** `qrcode-generator` 1.4.4 (MIT) for QR codes, in `public/vendor/`. Fonts Unbounded and Onest (SIL OFL 1.1, licences in `public/fonts/`), from `@fontsource-variable`. All copied from the official npm packages after checking their sha512 checksums, and served by this app, so the page makes no third-party requests. No npm dependencies: Node's built-in `http`, `crypto` and `sqlite` modules.
 **AI assistance:** The code was written with the help of Claude (Anthropic) and reviewed, run and tested by me. `public/zcash-utils.js`, the server, the UI and the tests were AI-assisted.
 
@@ -46,9 +67,10 @@ The interface is available in **English, Русский and Қазақша** (sw
 - **How does your project use or contribute to Zcash?**
   - **Sign in with ZcashMe** (`src/oidc.js`): OpenID Connect authorization-code flow with PKCE against `auth.zcash.me`. ZcashMe implements the Applied Zcash *Log in with Zcash* pattern: a shielded login payment, then a one-time code returned in an encrypted memo. We receive the **verified unified address** as the `sub` claim.
   - **ZEC tips** (`public/zcash-utils.js`): ZIP-321 payment URIs with base64url memos (`Tip for Campus Board post #N`) and QR codes.
+  - **zcash.me directory** (`src/zcashme-directory.js`): `zcash.me/name` → that profile's published unified address and its `address_verified` flag, via the public lookup API. The address is re-validated as shielded before use; lookups are cached for 5 minutes, outages are not cached and fail with a clear error instead of a guessed address.
   - **Address validation**: bech32/bech32m checksum validation of Sapling and Unified addresses (mainnet + testnet), base58check for transparent. Tip addresses must be **shielded**.
 - **Which Zcash tools, libraries or protocols does it use?**
-  ZcashMe OIDC provider (`auth.zcash.me`), ZIP-321, ZIP-316 Unified Addresses, Sapling addresses, shielded memos.
+  ZcashMe OIDC provider (`auth.zcash.me`), zcash.me public directory API, ZIP-321, ZIP-316 Unified Addresses, Sapling addresses, shielded memos.
 - **What information remains private?**
   - Tip payments: amount, sender and memo are shielded on-chain. Only the author's wallet sees them. This site never sees or handles funds.
   - Anonymous posts: nothing links them to an author, IP, or account, even when the author is signed in.
@@ -64,7 +86,7 @@ The interface is available in **English, Русский and Қазақша** (sw
 - *Enforced by Zcash:* privacy of tips; that only the holder of the address's viewing key can read the login code.
 - *Trusted to ZcashMe:* that it ran the payment + code check correctly before returning a `sub`. We fetch claims server-to-server from its `userinfo` endpoint with a token we obtained via PKCE, so the browser can't forge them.
 - *Trusted to this app's operator:* honest storage, moderation, and not logging IPs at the reverse-proxy level.
-- *Third parties:* none for the page itself: scripts, styles and fonts come only from this server (enforced by the Content-Security-Policy). Machine translation is done by the server: only the post text (already public) and the language pair go to the translation provider, never who is reading. The Google Translate fallback is an ordinary link the reader chooses to open. The only automatic exception is ZcashMe profile pictures on verified posts, which the browser loads from the picture's own host, so that host can see a reader's IP address.
+- *Third parties:* none for the page itself: scripts, styles and fonts come only from this server (enforced by the Content-Security-Policy). Machine translation is done by the server: only the post text (already public) and the language pair go to the translation provider, never who is reading. The Google Translate fallback is an ordinary link the reader chooses to open. zcash.me lookups are made by the server and send only the profile name. The only automatic exception is ZcashMe profile pictures on verified posts, which the browser loads from the picture's own host, so that host can see a reader's IP address.
 - *Known limits:* one wallet can create many unified addresses → one person can have many verified accounts (Sybil). A holder of a user's incoming viewing key could also log in as them (see Applied Zcash *Log in with Zcash*, Limits).
 
 ## 4. Installation
@@ -83,6 +105,7 @@ The interface is available in **English, Русский and Қазақша** (sw
   - `DEMO_LOGIN=1`: enables a **demo account** so judges can try the verified flow without a ZcashMe client. Demo posts are always labelled **"DEMO (not verified)"**, never with the verified badge.
   - `ADMIN_TOKEN`: moderator token for deleting posts.
   - `GOOGLE_TRANSLATE_API_KEY` (optional): Google Cloud Translation key, needed to translate **Kazakh** posts. Without it, English ↔ Russian still works through MyMemory. `TRANSLATE_PROVIDER=off` disables translation.
+  - `ZCASHME_DIRECTORY_URL` (optional): zcash.me directory base URL, default `https://zcash.me`.
   - `SEED_TIP_ADDRESS` (optional): **your own** shielded address, used for tip buttons on demo posts.
 - **Commands to run the project:**
   ```
@@ -92,7 +115,7 @@ The interface is available in **English, Русский and Қазақша** (sw
 - **Demo content (optional):** `npm run seed` fills an empty board with 13 made-up posts and 14 replies in Kazakh, Russian and English (`npm run seed -- --reset` replaces everything). Demo "verified" authors use the DEMO label, never the verified badge. Tip buttons appear only if you set `SEED_TIP_ADDRESS` to your own address: the app never invents addresses, because ZEC sent to an address nobody owns would be lost.
 
 ## 6. Testing
-- **Automated tests** (34 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content, verified-only threads and the database upgrade):
+- **Automated tests** (36 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content, verified-only threads, the zcash.me lookup and the database upgrade):
   ```
   npm test
   ```
@@ -109,7 +132,8 @@ The interface is available in **English, Русский and Қазақша** (sw
   9. Switch the interface to РУС → English posts are shown in Russian with "🌐 Переведено с английского · Показать оригинал". Kazakh posts are translated too if `GOOGLE_TRANSLATE_API_KEY` is set; otherwise they get a "🌐 Перевести" button with a Google Translate link.
   10. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
   11. Tick "🔒 Only verified accounts can reply" and post anonymously → the post gets a "🔒 Verified replies only" tag. Signed out, the reply form says only verified accounts can reply; signed in (demo account), the reply goes through. Threads with replies show the "Who's talking" bar.
-- **Expected results:** as described in each step; `npm test` prints `pass 34, fail 0`.
+  12. Choose Pseudonym and type `zcash.me/yoshi` as tip address → a green preview "address verified by zcash.me" appears; after publishing, the post shows "💛 tips → zcash.me/yoshi ✓" and the tip dialog says the tips go to that profile. `zcash.me/does-not-exist-123` → "zcash.me profile not found".
+- **Expected results:** as described in each step; `npm test` prints `pass 36, fail 0`.
 
 ## 7. Project Limitations
 - **Incomplete features:** real ZcashMe sign-in needs a client registration on a public domain (ZcashMe can't register `localhost`); locally use `DEMO_LOGIN=1`. The demo account may reply in verified-only threads (labelled DEMO) so the feature can be tried without ZcashMe. No edit/delete of own posts. Replies are one level deep (a reply to a reply goes under the original post). Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.

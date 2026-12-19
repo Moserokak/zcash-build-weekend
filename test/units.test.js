@@ -88,6 +88,35 @@ test('old databases get the replies column on open', async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+test('zcash.me: handle parsing and directory lookups (cache, outages not cached, safe links)', async () => {
+  const { parseZcashMeHandle, createZcashMeDirectory } = await import('../src/zcashme-directory.js');
+  assert.equal(parseZcashMeHandle('zcash.me/yoshi'), 'yoshi');
+  assert.equal(parseZcashMeHandle('https://www.zcash.me/Yoshi/'), 'Yoshi');
+  assert.equal(parseZcashMeHandle('@julian-1782'), 'julian-1782');
+  for (const bad of ['u1abc', 'yoshi', 'zcash.me/', 'zcash.me/a/b', 'evil.com/zcash.me/x', 'zcash.me/..', '@a b', null]) assert.equal(parseZcashMeHandle(bad), null, String(bad));
+
+  let calls = 0; let mode = 'ok';
+  const fetchImpl = async (url) => {
+    calls++;
+    assert.match(url, /^https:\/\/dir\.test\/api\/lookup\//);
+    if (mode === 'down') throw new Error('offline');
+    if (url.endsWith('/ghost')) return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 });
+    return new Response(JSON.stringify({ username: 'yoshi', display_name: 'Y', address: ' u1x ', address_verified: true,
+      links: [{ platform: 'X', label: 'y', url: 'https://x.com/y' }, { platform: 'bad', url: 'http://plain.example' }] }), { status: 200 });
+  };
+  const dir = createZcashMeDirectory({ baseUrl: 'https://dir.test/', fetchImpl });
+  const a = await dir.lookup('Yoshi');
+  assert.deepEqual(a, { ok: true, profile: { username: 'yoshi', displayName: 'Y', address: 'u1x', addressVerified: true, links: [{ platform: 'X', label: 'y', url: 'https://x.com/y' }] } });
+  await dir.lookup('yoshi');
+  assert.equal(calls, 1, 'second lookup comes from the cache');
+  assert.deepEqual(await dir.lookup('ghost'), { ok: false, code: 'not_found' });
+  mode = 'down';
+  assert.deepEqual(await dir.lookup('other'), { ok: false, code: 'unavailable' });
+  mode = 'ok';
+  assert.equal((await dir.lookup('other')).ok, true, 'an outage is not cached');
+  assert.equal(dir.profileUrl('yoshi'), 'https://dir.test/yoshi');
+});
+
 test('demo seed: valid content, honest identities, no invented tip addresses', async () => {
   const { seed, DEMO_POSTS } = await import('../scripts/demo-content.js');
   const { BOARDS } = await import('../src/validate.js');

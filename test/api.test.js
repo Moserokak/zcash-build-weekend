@@ -13,6 +13,7 @@ const UA = Z.bech32Encode('u', Array.from({ length: 140 }, (_, i) => (i * 11 + 1
 let mock, mockUrl;
 const issued = new Map(); // code -> {challenge, redirect_uri}
 let googleCalls = 0;
+let zmCalls = 0;
 function startMock() {
   mock = createServer(async (req, res) => {
     const u = new URL(req.url, mockUrl);
@@ -46,6 +47,16 @@ function startMock() {
       if (j.q.includes('FAIL')) return json(500, {});
       return json(200, { data: { translations: [{ translatedText: `[${j.source}>${j.target}] ${j.q}` }] } });
     }
+    if (u.pathname.startsWith('/api/lookup/')) { // mock zcash.me public directory
+      zmCalls++;
+      const name = decodeURIComponent(u.pathname.slice(12));
+      if (name === 'aigerim') return json(200, { username: 'aigerim', display_name: 'Aigerim', address: UA, address_verified: true, links: [{ platform: 'X', label: 'aig', url: 'https://x.com/aig' }, { platform: 'bad', url: 'javascript:alert(1)' }] });
+      if (name === 'newbie') return json(200, { username: 'newbie', display_name: null, address: UA, address_verified: false, links: [] });
+      if (name === 'transparent') return json(200, { username: 'transparent', address: 't1notshielded', address_verified: true });
+      if (name === 'empty') return json(404, { error: 'no_address' });
+      if (name === 'down') return json(503, { error: 'service_unavailable' });
+      return json(404, { error: 'not_found' });
+    }
     if (u.pathname === '/me') {
       if (req.headers.authorization !== 'Bearer at-1') return json(401, { error: 'invalid_token' });
       return json(200, { sub: UA, zcash_unified_address: UA, name: 'Aigerim', preferred_username: 'aigerim', picture: 'https://example.com/a.png' });
@@ -60,7 +71,7 @@ let app, base;
 before(async () => {
   await startMock();
   const port = 0;
-  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google' });
+  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google', ZCASHME_DIRECTORY_URL: mockUrl });
   app = createApp(cfg);
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
@@ -270,6 +281,37 @@ test('verified-only thread: only a signed-in wallet can reply, even to a reply',
   // Normal threads stay open, and only true turns the lock on.
   const open = (await c('/api/posts', { method: 'POST', body: { body: 'Open thread', identity: 'anonymous', verifiedOnly: 'yes' } })).json.post;
   assert.equal(open.verifiedOnly, false);
+});
+
+test('zcash.me: tips go to the address the profile published, typed addresses are ignored, failures are clear', async () => {
+  const c = client();
+  const post = (await c('/api/posts', { method: 'POST', body: { body: 'Selling notes', identity: 'pseudonym', pseudonym: 'aig_notes', tipAddress: 'https://zcash.me/aigerim' } })).json.post;
+  assert.equal(post.tipAddress, UA);
+  assert.deepEqual(post.tipProfile, { username: 'aigerim', addressVerified: true });
+  assert.equal(post.tipAddressVerified, false, 'a pseudonym is still not a verified author');
+  const listed = (await c('/api/posts')).json.posts.find((p) => p.id === post.id);
+  assert.deepEqual(listed.tipProfile, { username: 'aigerim', addressVerified: true });
+
+  const unverified = (await c('/api/posts', { method: 'POST', body: { body: 'Hi', identity: 'pseudonym', pseudonym: 'newbie_1', tipAddress: '@newbie' } })).json.post;
+  assert.deepEqual(unverified.tipProfile, { username: 'newbie', addressVerified: false });
+
+  const cases = [['zcash.me/ghost', 400, 'zcash.me profile not found'], ['zcash.me/empty', 400, 'This zcash.me profile has no address'],
+    ['zcash.me/down', 503, 'zcash.me is unavailable, try again later'], ['zcash.me/transparent', 400, 'The zcash.me address is not a shielded address']];
+  for (const [tipAddress, status, error] of cases) {
+    const r = await c('/api/posts', { method: 'POST', body: { body: 'x', identity: 'pseudonym', pseudonym: 'tester', tipAddress } });
+    assert.equal(r.status, status, tipAddress);
+    assert.equal(r.json.error, error);
+  }
+
+  const preview = await c('/api/zcashme/aigerim');
+  assert.equal(preview.status, 200);
+  assert.equal(preview.json.profile.address, UA);
+  assert.deepEqual(preview.json.profile.links, [{ platform: 'X', label: 'aig', url: 'https://x.com/aig' }], 'only https links pass');
+  assert.equal((await c('/api/zcashme/ghost')).status, 400);
+  assert.equal((await c('/api/zcashme/..%2Fadmin')).status, 400);
+  // a plain address still works as before (no zcash.me involved)
+  const plain = (await c('/api/posts', { method: 'POST', body: { body: 'plain', identity: 'pseudonym', pseudonym: 'plain_one', tipAddress: UA } })).json.post;
+  assert.equal(plain.tipProfile, null);
 });
 
 test('replies to missing or hidden posts are rejected', async () => {

@@ -304,6 +304,21 @@
     } else if (p.identity === 'pseudonym') {
       author.textContent = p.displayName;
     }
+    // zcash.me: "tips → zcash.me/name" on pseudonym posts, profile link on real ZcashMe posts (never on DEMO).
+    const zm = li.querySelector('.zm-link');
+    const zmName = p.tipProfile ? p.tipProfile.username : (p.identity === 'zcashme' && p.username ? p.username : null);
+    if (zmName) {
+      zm.hidden = false;
+      zm.href = ZCASHME_BASE + encodeURIComponent(zmName);
+      if (p.tipProfile) {
+        zm.textContent = t('zm.chip', { name: zmName }) + (p.tipProfile.addressVerified ? ' ✓' : '');
+        zm.title = t('zm.chipTitle', { name: zmName });
+        zm.classList.add(p.tipProfile.addressVerified ? 'zm-ok' : 'zm-warn');
+      } else {
+        zm.textContent = t('zm.author', { name: zmName });
+        zm.classList.add('zm-ok');
+      }
+    } else zm.remove();
     const time = li.querySelector('time');
     time.textContent = timeAgo(p.createdAt);
     time.dateTime = new Date(p.createdAt).toISOString();
@@ -455,7 +470,16 @@
   function openTip(p) {
     tipPost = p;
     renderTipTitle();
-    $('tip-warning').hidden = p.tipAddressVerified;
+    const zmNote = $('tip-zm');
+    if (p.tipProfile) {
+      $('tip-warning').hidden = true;
+      zmNote.hidden = false;
+      zmNote.textContent = t(p.tipProfile.addressVerified ? 'tip.zmVerified' : 'tip.zmUnverified', { name: p.tipProfile.username });
+      zmNote.classList.toggle('warning', !p.tipProfile.addressVerified);
+    } else {
+      zmNote.hidden = true;
+      $('tip-warning').hidden = p.tipAddressVerified;
+    }
     $('tip-amount').value = '0.01';
     updateTip();
     $('tip-dialog').showModal();
@@ -490,6 +514,37 @@
     }
   }
 
+  // ---------- zcash.me directory (public lookup, done by our server)
+  const ZCASHME_BASE = 'https://zcash.me/';
+  function zcashMeName(v) {
+    const m = String(v).trim().match(/^(?:https?:\/\/)?(?:www\.)?zcash\.me\/([A-Za-z0-9][A-Za-z0-9._-]{0,63})\/?$/i) || String(v).trim().match(/^@([A-Za-z0-9][A-Za-z0-9._-]{0,63})$/);
+    return m ? m[1] : null;
+  }
+  let zmTimer = null; let zmSeq = 0;
+  function onTipAddressInput() {
+    const box = $('zm-preview');
+    const name = zcashMeName($('tip-address').value);
+    clearTimeout(zmTimer);
+    box.className = 'zm-preview';
+    if (!name) { box.hidden = true; return; }
+    box.hidden = false;
+    box.textContent = t('zm.checking');
+    const seq = ++zmSeq;
+    zmTimer = setTimeout(async () => {
+      try {
+        const { profile } = await api('/api/zcashme/' + encodeURIComponent(name));
+        if (seq !== zmSeq) return;
+        box.textContent = t(profile.addressVerified ? 'zm.verified' : 'zm.unverified', { name: profile.username }) +
+          (profile.displayName ? ` · ${profile.displayName}` : '') + ` · ${shortAddr(profile.address)}`;
+        box.classList.add(profile.addressVerified ? 'zm-ok' : 'zm-warn');
+      } catch (e) {
+        if (seq !== zmSeq) return;
+        box.textContent = e.message;
+        box.classList.add('zm-bad');
+      }
+    }, 450);
+  }
+
   // ---------- compose
   async function publish() {
     $('compose-error').textContent = '';
@@ -497,7 +552,7 @@
     if (payload.identity === 'pseudonym') {
       payload.pseudonym = $('pseudonym').value;
       payload.tipAddress = $('tip-address').value.trim();
-      if (payload.tipAddress) {
+      if (payload.tipAddress && !zcashMeName(payload.tipAddress)) {
         const info = await Z.inspectAddress(payload.tipAddress);
         if (!info.valid) { $('compose-error').textContent = t('err.tipAddress', { reason: info.reason }); return; }
         if (!info.shielded) { $('compose-error').textContent = t('err.tipShielded'); return; }
@@ -561,6 +616,7 @@
 
     document.querySelectorAll('input[name="identity"]').forEach((r) => r.addEventListener('change', onIdentityChange));
     $('body').addEventListener('input', () => { $('count').textContent = $('body').value.length; });
+    $('tip-address').addEventListener('input', onTipAddressInput);
     $('publish').addEventListener('click', publish);
     $('refresh').addEventListener('click', () => loadFeed());
     $('tip-amount').addEventListener('input', updateTip);

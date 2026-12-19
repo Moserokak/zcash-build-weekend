@@ -12,6 +12,7 @@ import { createTranslator, detectLang, TRANSLATE_LANGS } from './src/translate.j
 import { createOidcClient } from './src/oidc.js';
 import { createSessionStore } from './src/sessions.js';
 import { createRateLimiter } from './src/ratelimit.js';
+import { createZcashMeDirectory, parseZcashMeHandle } from './src/zcashme-directory.js';
 import { cleanBody, cleanPseudonym, cleanTipAddress, cleanPictureUrl, cleanBoard, BOARDS, ZcashUtils } from './src/validate.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -38,6 +39,8 @@ export function loadConfig(env = process.env) {
     googleTranslateKey: env.GOOGLE_TRANSLATE_API_KEY || '',
     googleTranslateUrl: env.GOOGLE_TRANSLATE_URL || undefined,
     mymemoryUrl: env.MYMEMORY_URL || undefined,
+    // Public zcash.me directory (key-less /api/lookup) used for "tips go to zcash.me/name".
+    zcashmeDirectoryUrl: env.ZCASHME_DIRECTORY_URL || 'https://zcash.me',
   };
 }
 
@@ -57,6 +60,8 @@ export function publicPost(row) {
     parentId: row.parent_id ?? null,
     board: row.board || 'campus',
     verifiedOnly: !row.parent_id && Boolean(row.verified_only),
+    // Tips of this pseudonym post go to the address published on zcash.me/<tipProfile>.
+    tipProfile: row.tip_profile ? { username: row.tip_profile, addressVerified: Boolean(row.tip_profile_verified) } : null,
     lang: detectLang(row.body),
   };
 }
@@ -72,6 +77,8 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     provider: config.translateProvider, apiKey: config.googleTranslateKey,
     googleUrl: config.googleTranslateUrl, mymemoryUrl: config.mymemoryUrl, fetchImpl,
   });
+  const directory = createZcashMeDirectory({ baseUrl: config.zcashmeDirectoryUrl, fetchImpl });
+  const lookupLimiter = createRateLimiter({ limit: 120, windowMs: 3600_000, secret: config.secret });
   const translating = new Map(); // "postId:lang" -> Promise, so parallel readers share one provider call
   const demoAddress = ZcashUtils.bech32Encode('utest', Array.from({ length: 140 }, (_, i) => (i * 13 + 5) % 32), 'bech32m');
   const expectedOrigin = new URL(config.baseUrl).origin;
@@ -140,10 +147,20 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     } else if (identity === 'pseudonym') {
       const name = cleanPseudonym(input.pseudonym);
       if (!name.ok) return send(res, 400, { error: name.error });
-      const tip = await cleanTipAddress(input.tipAddress);
-      if (!tip.ok) return send(res, 400, { error: tip.error });
+      const handle = parseZcashMeHandle(input.tipAddress);
+      if (handle) {
+        // "zcash.me/name": take the address the profile owner published there, never a typed one.
+        const r = await resolveZcashMe(handle);
+        if (r.error) return send(res, r.status, { error: r.error });
+        p.tipAddress = r.address;
+        p.tipProfile = r.profile.username;
+        p.tipProfileVerified = r.profile.addressVerified;
+      } else {
+        const tip = await cleanTipAddress(input.tipAddress);
+        if (!tip.ok) return send(res, 400, { error: tip.error });
+        p.tipAddress = tip.value;
+      }
       p.displayName = name.value;
-      p.tipAddress = tip.value;
     } else if (identity === 'zcashme') {
       const user = sessionUser(req, res);
       if (!user) return send(res, 401, { error: 'Sign in with ZcashMe to post as verified' });
@@ -157,6 +174,31 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     }
     const row = db.createPost(p);
     return send(res, 201, { post: publicPost(row) });
+  }
+
+  /** zcash.me name -> { address, profile } or { status, error }. The address must be a valid shielded one. */
+  async function resolveZcashMe(name) {
+    const r = await directory.lookup(name);
+    if (!r.ok) {
+      if (r.code === 'not_found') return { status: 400, error: 'zcash.me profile not found' };
+      if (r.code === 'no_address') return { status: 400, error: 'This zcash.me profile has no address' };
+      return { status: 503, error: 'zcash.me is unavailable, try again later' };
+    }
+    const tip = await cleanTipAddress(r.profile.address);
+    if (!tip.ok) return { status: 400, error: 'The zcash.me address is not a shielded address' };
+    return { address: tip.value, profile: r.profile };
+  }
+
+  // Preview for the compose form: GET /api/zcashme/<name> -> public profile facts.
+  async function zcashMeLookup(req, res, raw) {
+    const name = parseZcashMeHandle('zcash.me/' + raw);
+    if (!name) return send(res, 400, { error: 'Invalid zcash.me name' });
+    const rl = lookupLimiter.hit(clientIp(req));
+    if (!rl.allowed) return send(res, 429, { error: `Too many lookups. Try again in ${rl.retryAfterSec}s.` }, { 'retry-after': String(rl.retryAfterSec) });
+    const r = await resolveZcashMe(name);
+    if (r.error) return send(res, r.status, { error: r.error });
+    const { username, displayName, addressVerified, links } = r.profile;
+    return send(res, 200, { profile: { username, displayName, addressVerified, links, address: r.address } });
   }
 
   function listPosts(req, res, url) {
@@ -301,6 +343,8 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
       if (tm && req.method === 'GET') return await translatePost(req, res, Number(tm[1]), url);
       if (m && !m[2] && req.method === 'DELETE') return adminDelete(req, res, Number(m[1]));
       if (path === '/api/me' && req.method === 'GET') return me(req, res);
+      const zm = path.match(/^\/api\/zcashme\/([^/]+)$/);
+      if (zm && req.method === 'GET') return await zcashMeLookup(req, res, decodeURIComponent(zm[1]));
       if (path === '/auth/login' && req.method === 'GET') return await login(req, res);
       if (path === '/callback' && req.method === 'GET') return await callback(req, res, url);
       if (path === '/auth/demo' && req.method === 'GET') return demoLogin(req, res);

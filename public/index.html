@@ -9,16 +9,20 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="sky" aria-hidden="true"><i class="stars s1"></i><i class="stars s2"></i><i class="stars s3"></i></div>
 <header class="top">
-  <div class="wrap top-row">
-    <div>
-      <h1>Campus Board</h1>
-      <p class="muted" data-i18n="tagline">Say it your way: anonymous, under a pseudonym, or verified with Zcash.</p>
-    </div>
+  <nav class="wrap nav">
+    <a class="brand" href="/"><span class="brand-mark">✧</span> Campus Board</a>
     <div class="top-right">
       <div id="lang-switch" class="lang-switch" role="group" aria-label="Language"></div>
       <div id="account" class="account"></div>
     </div>
+  </nav>
+  <div class="hero wrap">
+    <p class="eyebrow">Zcash Build Weekend · II</p>
+    <h1><span data-i18n="hero.l1">Say it</span> <em data-i18n="hero.l2">your way</em></h1>
+    <p class="tagline" data-i18n="tagline">Say it your way: anonymous, under a pseudonym, or verified with Zcash.</p>
+    <a class="button cta" href="#compose-title"><span data-i18n="hero.cta">Write a post</span> ↓</a>
   </div>
 </header>
 
@@ -27,7 +31,7 @@
 
   <!-- ============ COMPOSE ============ -->
   <section class="card compose" aria-labelledby="compose-title">
-    <h2 id="compose-title" class="sr-only" data-i18n="compose.title">New post</h2>
+    <h2 id="compose-title" class="panel-title" data-i18n="compose.title">New post</h2>
     <textarea id="body" rows="4" maxlength="1000" placeholder="What's happening on campus?" data-i18n-ph="compose.placeholder"></textarea>
     <div class="counter muted"><span id="count">0</span> / 1000</div>
 

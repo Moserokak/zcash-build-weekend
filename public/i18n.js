@@ -8,7 +8,8 @@
   const DICT = {
     en: {
       'page.title': 'Campus Board · say it your way',
-      'tagline': 'Say it your way: anonymous, under a pseudonym, or verified with Zcash.',
+      'tagline': 'A campus board where every post picks its identity: anonymous, a pseudonym, or a verified Zcash wallet.',
+      'hero.l1': 'Say it', 'hero.l2': 'your way', 'hero.cta': 'Write a post',
       'lang.label': 'Language',
       'compose.title': 'New post',
       'compose.placeholder': "What's happening on campus?",
@@ -161,7 +162,8 @@
 
     ru: {
       'page.title': 'Campus Board · говори как удобно',
-      'tagline': 'Говори как удобно: анонимно, под псевдонимом или с подтверждением через Zcash.',
+      'tagline': 'Доска кампуса, где каждый пост сам выбирает, кто его автор: аноним, псевдоним или подтверждённый кошелёк Zcash.',
+      'hero.l1': 'Говори', 'hero.l2': 'как удобно', 'hero.cta': 'Написать пост',
       'lang.label': 'Язык',
       'compose.title': 'Новый пост',
       'compose.placeholder': 'Что происходит в кампусе?',
@@ -313,7 +315,8 @@
 
     kk: {
       'page.title': 'Campus Board · өз қалауыңша айт',
-      'tagline': 'Өз қалауыңша жаз: анонимді, лақап атпен немесе Zcash арқылы расталған түрде.',
+      'tagline': 'Әр жазба авторын өзі таңдайтын кампус тақтасы: аноним, лақап ат немесе расталған Zcash әмияны.',
+      'hero.l1': 'Өз қалауыңша', 'hero.l2': 'жаз', 'hero.cta': 'Жазба жазу',
       'lang.label': 'Тіл',
       'compose.title': 'Жаңа жазба',
       'compose.placeholder': 'Кампуста не болып жатыр?',

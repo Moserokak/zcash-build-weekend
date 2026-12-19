@@ -38,7 +38,7 @@ The interface is available in **English, Русский and Қазақша** (sw
   3. Readers see a badge that can't be faked (pseudonyms like "Verified Bob", "✓ Admin" are rejected) and can tip verified authors in ZEC.
 
 **Built before the event:** Everything up to commit `64873d3` was prepared on Dec 16–18, 2026, before Build Weekend (allowed by the rules). The commit history shows exactly what was added when.
-**Built during the event (Dec 19–20):** verified-only threads, the "Who's talking" bar, and the README notes on the ZcashMe status.
+**Built during the event (Dec 19–20):** verified-only threads (with a sign-in button inside a locked thread and a "stamp" animation when one is opened), the "Who's talking" bar, the README notes on the ZcashMe status, and the new demo script.
 **Reused code / libraries:** `qrcode-generator` 1.4.4 (MIT) for QR codes, in `public/vendor/`. Fonts Unbounded and Onest (SIL OFL 1.1, licences in `public/fonts/`), from `@fontsource-variable`. All copied from the official npm packages after checking their sha512 checksums, and served by this app, so the page makes no third-party requests. No npm dependencies: Node's built-in `http`, `crypto` and `sqlite` modules.
 **AI assistance:** The code was written with the help of Claude (Anthropic) and reviewed, run and tested by me. `public/zcash-utils.js`, the server, the UI and the tests were AI-assisted.
 

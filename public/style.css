@@ -305,3 +305,41 @@ footer a { color: inherit; font-weight: 700; }
 .talk-bar { display: flex; flex-basis: 100%; height: 10px; border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; background: #fff; }
 .talk-bar i { display: block; min-width: 6px; }
 .talk-bar i + i { border-left: 1.5px solid var(--ink); }
+
+/* ---------- the demo's big moment: stamping a thread verified-only */
+.reply-locked .reply-signin { display: inline-block; margin-top: 8px; padding: 6px 12px; font-size: 13px; }
+.reply-locked.shake { animation: lock-shake .45s ease; }
+@keyframes lock-shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.feed > .post.pop-in { animation: pop-in .5s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes pop-in { from { transform: scale(.92) rotate(-1deg); opacity: 0; } }
+.feed > .post.stamp-in { animation: card-thump .9s ease; }
+.feed > .post.stamp-in .lock-tag { animation: stamp .7s cubic-bezier(.3, 1.6, .5, 1) .15s both; }
+.feed > .post.stamp-in::after {
+  content: '🔒'; position: absolute; right: 18px; top: 50%; font-size: 92px; line-height: 1;
+  pointer-events: none; animation: stamp-ghost 1.4s ease .1s both;
+}
+.feed > .post { position: relative; }
+@keyframes stamp {
+  0% { transform: scale(4) rotate(-18deg); opacity: 0; }
+  60% { transform: scale(.9) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(1.5deg); }
+}
+@keyframes stamp-ghost {
+  0% { transform: translateY(-50%) scale(3) rotate(-25deg); opacity: 0; }
+  35% { transform: translateY(-50%) scale(1) rotate(-8deg); opacity: .9; }
+  75% { opacity: .9; }
+  100% { transform: translateY(-50%) scale(1) rotate(-8deg); opacity: 0; }
+}
+@keyframes card-thump {
+  0%, 15% { transform: none; }
+  25% { transform: translateY(4px) scale(.985); box-shadow: 1px 1px 0 var(--ink); }
+  45% { transform: translateY(-2px); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feed > .post.stamp-in, .feed > .post.stamp-in .lock-tag, .feed > .post.pop-in, .reply-locked.shake { animation: none; }
+  .feed > .post.stamp-in::after { display: none; }
+}

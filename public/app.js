@@ -136,6 +136,14 @@
     const mustSignIn = p.verifiedOnly && !me.user;
     lockedNote.hidden = !mustSignIn;
     lockedNote.textContent = t('reply.verifiedOnlyNote');
+    if (mustSignIn) {
+      // Offer the way in right here; after signing in the reply form opens again on this post.
+      const go = me.zcashmeEnabled || !me.demoLogin ? signInButton() : Object.assign(document.createElement('a'),
+        { className: 'button', href: '/auth/demo', textContent: t('account.demo') });
+      go.classList.add('reply-signin');
+      go.addEventListener('click', () => sessionStorage.setItem('cb_reply_after_login', String(p.id)));
+      lockedNote.append(' ', go);
+    }
     body.hidden = mustSignIn;
     form.querySelector('.reply-row').hidden = mustSignIn;
     if (p.verifiedOnly) d.identity = 'zcashme';
@@ -159,7 +167,12 @@
     body.oninput = sync;
     sel.onchange = sync;
     nick.oninput = sync;
-    replyBtn.onclick = () => { setOpen(!d.open); if (d.open) body.focus(); };
+    replyBtn.onclick = () => {
+      setOpen(!d.open);
+      if (!d.open) return;
+      if (mustSignIn) { lockedNote.classList.remove('shake'); void lockedNote.offsetWidth; lockedNote.classList.add('shake'); }
+      else body.focus();
+    };
 
     sendBtn.onclick = async () => {
       err.textContent = '';
@@ -266,6 +279,7 @@
 
   function renderPost(p, isReply = false) {
     const li = $('post-tpl').content.firstElementChild.cloneNode(true);
+    li.dataset.id = String(p.id);
     const badge = li.querySelector('.badge');
     const author = li.querySelector('.author');
     const tag = li.querySelector('.board-tag');
@@ -498,6 +512,12 @@
       // Show the new post where it lives (and refresh the board counters).
       if (currentBoard && currentBoard !== post.board) currentBoard = post.board;
       await loadFeed();
+      // The new post pops in; a verified-only thread gets its 🔒 stamped on.
+      const li = document.querySelector(`.feed > .post[data-id="${post.id}"]`);
+      if (li) {
+        li.classList.add(post.verifiedOnly ? 'stamp-in' : 'pop-in');
+        li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     } catch (e) {
       $('compose-error').textContent = e.message;
     } finally {
@@ -531,6 +551,10 @@
     if (params.toString()) history.replaceState(null, '', '/');
 
     try { me = await api('/api/me'); } catch { /* keep defaults */ }
+    // Came back from signing in via a verified-only thread: reopen its reply form.
+    const replyAfter = Number(sessionStorage.getItem('cb_reply_after_login'));
+    sessionStorage.removeItem('cb_reply_after_login');
+    if (replyAfter && me.user) drafts.set(replyAfter, { open: true, text: '', identity: 'zcashme', nick: '' });
     renderAccount();
     if (params.get('signedin')) document.querySelector('input[value="zcashme"]').checked = true;
     onIdentityChange();
@@ -541,6 +565,10 @@
     $('refresh').addEventListener('click', () => loadFeed());
     $('tip-amount').addEventListener('input', updateTip);
     await loadFeed();
+    if (replyAfter && me.user) {
+      const li = document.querySelector(`.feed > .post[data-id="${replyAfter}"]`);
+      if (li) { li.scrollIntoView({ block: 'center' }); li.querySelector('.reply-body').focus({ preventScroll: true }); }
+    }
     setInterval(() => loadFeed(true), 30000);
   }
 

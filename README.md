@@ -1,7 +1,7 @@
 # Campus Board
 
 > **Category:** II · Identity, Access & Communication
-> **Network:** ZcashMe sign-in on mainnet; tips work with any shielded address (mainnet or testnet)
+> **Network:** tips work with any shielded address (mainnet or testnet). ZcashMe sign-in is implemented for mainnet, but the hackathon demo uses the labelled demo account (see *ZcashMe status* below).
 
 A campus message board where every post chooses **how its author is identified**:
 
@@ -16,6 +16,8 @@ Readers can **tip authors in ZEC** with a ZIP-321 payment link / QR code. Spam i
 Posts live on five **boards**: 🏛 Campus, 📚 Study, 🛏 Dorms, 🛒 Market and 🎉 Clubs & events, with a tab and a counter for each.
 
 Anyone can **reply** to a post, and each reply again picks its own identity level (so an anonymous question can get a verified answer that readers can tip).
+
+**🔒 Verified-only threads** (Access): when posting, an author (even an anonymous one) can tick *"Only verified accounts can reply"*. The server then refuses every reply that does not come from a signed-in wallet: no anonymous or pseudonymous answers, even to a reply inside the thread. Useful when rumours spread ("Are exams really moved?") and you want answers only from people who stand behind them. Every thread with replies shows a **"Who's talking"** bar: how many replies come from verified, pseudonymous and anonymous voices, so readers can judge a discussion at a glance.
 
 Posts written in another language are **translated automatically** into the reader's language ("🌐 Translated from Kazakh · Show original"). The **server** translates the public post text and caches it in the database, so the reader's browser never talks to a translation service. With `GOOGLE_TRANSLATE_API_KEY` set it uses Google Cloud Translation (supports Kazakh); without a key it uses the free MyMemory API, which handles English ↔ Russian but not Kazakh. Posts that can't be translated get a "🌐 Translate" button with a Google Translate link, clearly marked "the text will be sent to Google".
 
@@ -35,7 +37,8 @@ The interface is available in **English, Русский and Қазақша** (sw
   2. For "Verified Zcash", sign in with ZcashMe: you send a tiny shielded payment and receive a one-time code in an encrypted memo. That proves you control a Zcash wallet, with no email and no password.
   3. Readers see a badge that can't be faked (pseudonyms like "Verified Bob", "✓ Admin" are rejected) and can tip verified authors in ZEC.
 
-**Built before the event:** Everything in this repository was prepared on Dec 16–18, 2026, before Build Weekend (allowed by the rules). The commit history shows exactly what was added when; work done during the event is in later commits.
+**Built before the event:** Everything up to commit `64873d3` was prepared on Dec 16–18, 2026, before Build Weekend (allowed by the rules). The commit history shows exactly what was added when.
+**Built during the event (Dec 19–20):** verified-only threads, the "Who's talking" bar, and the README notes on the ZcashMe status.
 **Reused code / libraries:** `qrcode-generator` 1.4.4 (MIT) for QR codes, in `public/vendor/`. Fonts Unbounded and Onest (SIL OFL 1.1, licences in `public/fonts/`), from `@fontsource-variable`. All copied from the official npm packages after checking their sha512 checksums, and served by this app, so the page makes no third-party requests. No npm dependencies: Node's built-in `http`, `crypto` and `sqlite` modules.
 **AI assistance:** The code was written with the help of Claude (Anthropic) and reviewed, run and tested by me. `public/zcash-utils.js`, the server, the UI and the tests were AI-assisted.
 
@@ -54,6 +57,8 @@ The interface is available in **English, Русский and Қазақша** (sw
   - Everyone: post text; for verified posts also the ZcashMe name/avatar and unified address (so readers can tip). **All verified posts by one user are linkable**, as the UI warns.
   - The server operator: everything stored in `data/board.db` (see table above). The operator cannot see tip payments.
   - ZcashMe: knows which address signed in and when (see *Trust assumptions*).
+
+**ZcashMe status:** ZcashMe's team told us during the event that they can't register `localhost` as a callback URI, so this project could not get a client ID for a local demo. The OIDC code (`src/oidc.js`) is complete and tested against a mock ZcashMe server (`npm test`); it switches on as soon as the app runs on a real domain with a registered `ZCASHME_CLIENT_ID`. The demo video therefore uses `DEMO_LOGIN=1`, whose posts always carry the **DEMO (not verified)** label, never the verified badge.
 
 **Trust assumptions:**
 - *Enforced by Zcash:* privacy of tips; that only the holder of the address's viewing key can read the login code.
@@ -84,10 +89,10 @@ The interface is available in **English, Русский and Қазақша** (sw
   npm start
   ```
   Open http://localhost:3000
-- **Demo content (optional):** `npm run seed` fills an empty board with 12 made-up posts and 13 replies in Kazakh, Russian and English (`npm run seed -- --reset` replaces everything). Demo "verified" authors use the DEMO label, never the verified badge. Tip buttons appear only if you set `SEED_TIP_ADDRESS` to your own address: the app never invents addresses, because ZEC sent to an address nobody owns would be lost.
+- **Demo content (optional):** `npm run seed` fills an empty board with 13 made-up posts and 14 replies in Kazakh, Russian and English (`npm run seed -- --reset` replaces everything). Demo "verified" authors use the DEMO label, never the verified badge. Tip buttons appear only if you set `SEED_TIP_ADDRESS` to your own address: the app never invents addresses, because ZEC sent to an address nobody owns would be lost.
 
 ## 6. Testing
-- **Automated tests** (33 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content and the database upgrade):
+- **Automated tests** (34 server tests, including the full OIDC + PKCE sign-in against a mock ZcashMe checks that all three languages have every phrase, replies, boards, demo content, verified-only threads and the database upgrade):
   ```
   npm test
   ```
@@ -103,10 +108,11 @@ The interface is available in **English, Русский and Қазақша** (sw
   8. Click the 🛒 Market tab → only market posts are shown; posting while another board is selected in the form jumps to that board.
   9. Switch the interface to РУС → English posts are shown in Russian with "🌐 Переведено с английского · Показать оригинал". Kazakh posts are translated too if `GOOGLE_TRANSLATE_API_KEY` is set; otherwise they get a "🌐 Перевести" button with a Google Translate link.
   10. Click РУС / ҚАЗ in the top-right corner → the whole page, badges and error messages switch language; reload keeps the choice.
-- **Expected results:** as described in each step; `npm test` prints `pass 33, fail 0`.
+  11. Tick "🔒 Only verified accounts can reply" and post anonymously → the post gets a "🔒 Verified replies only" tag. Signed out, the reply form says only verified accounts can reply; signed in (demo account), the reply goes through. Threads with replies show the "Who's talking" bar.
+- **Expected results:** as described in each step; `npm test` prints `pass 34, fail 0`.
 
 ## 7. Project Limitations
-- **Incomplete features:** real ZcashMe sign-in needs a client registration by ZcashMe (requested); until then use `DEMO_LOGIN=1`. No edit/delete of own posts. Replies are one level deep (a reply to a reply goes under the original post). Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.
+- **Incomplete features:** real ZcashMe sign-in needs a client registration on a public domain (ZcashMe can't register `localhost`); locally use `DEMO_LOGIN=1`. The demo account may reply in verified-only threads (labelled DEMO) so the feature can be tried without ZcashMe. No edit/delete of own posts. Replies are one level deep (a reply to a reply goes under the original post). Russian and Kazakh translations were written with AI help and should be checked by native speakers; the tip memo stays in English.
 - **Known issues:** sessions are in memory, so restarting the server signs everyone out. Rate limiting is per IP, so users behind one NAT (campus wifi) share a limit.
 - **Security notes:** prototype, not audited. Never enable `DEMO_LOGIN` in production. Put it behind HTTPS (`BASE_URL=https://…` enables `Secure` cookies).
 

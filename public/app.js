@@ -131,7 +131,15 @@
     nick.placeholder = t('reply.nick');
     sendBtn.textContent = t('reply.send');
     sel.setAttribute('aria-label', t('reply.as'));
-    for (const id of ['anonymous', 'pseudonym', 'zcashme']) {
+    // In a verified-only thread the only way to answer is as a signed-in wallet.
+    const lockedNote = form.querySelector('.reply-locked');
+    const mustSignIn = p.verifiedOnly && !me.user;
+    lockedNote.hidden = !mustSignIn;
+    lockedNote.textContent = t('reply.verifiedOnlyNote');
+    body.hidden = mustSignIn;
+    form.querySelector('.reply-row').hidden = mustSignIn;
+    if (p.verifiedOnly) d.identity = 'zcashme';
+    for (const id of p.verifiedOnly ? ['zcashme'] : ['anonymous', 'pseudonym', 'zcashme']) {
       const o = document.createElement('option');
       o.value = id;
       const locked = id === 'zcashme' && !me.user;
@@ -161,6 +169,8 @@
       try {
         const { post } = await api('/api/posts', { method: 'POST', body: JSON.stringify(payload) });
         repliesEl.append(renderPost(post, true));
+        p.replies = [...(p.replies || []), post];
+        renderTalk(form.closest('.post').querySelector('.talk'), p.replies);
         replyBtn.textContent = t('post.reply') + ` · ${repliesEl.children.length}`;
         body.value = '';
         sync();
@@ -265,6 +275,9 @@
       tag.textContent = `${boardIcon(p.board)} ${t('board.' + (p.board || 'campus'))}`;
       tag.classList.add('tab-' + (p.board || 'campus'));
     }
+    const lock = li.querySelector('.lock-tag');
+    if (p.verifiedOnly && !isReply) { lock.hidden = false; lock.textContent = t('post.verifiedOnly'); li.classList.add('locked'); }
+    else lock.remove();
     if (BADGE_CLASS[p.identity]) {
       badge.textContent = t('badge.' + p.identity);
       badge.classList.add(BADGE_CLASS[p.identity]);
@@ -308,11 +321,43 @@
       replyBtn.remove();
       repliesEl.remove();
       form.remove();
+      li.querySelector('.talk').remove();
     } else {
       (p.replies || []).forEach((r) => repliesEl.append(renderPost(r, true)));
+      renderTalk(li.querySelector('.talk'), p.replies || []);
       setupReplyForm(p, replyBtn, form, repliesEl);
     }
     return li;
+  }
+
+  // "Who's talking here": how many replies come from each identity level, as counts and a bar.
+  const TALK_ORDER = ['zcashme', 'demo', 'pseudonym', 'anonymous'];
+  function renderTalk(el, replies) {
+    el.textContent = '';
+    el.hidden = replies.length === 0;
+    if (el.hidden) return;
+    const n = {};
+    replies.forEach((r) => { n[r.identity] = (n[r.identity] || 0) + 1; });
+    const label = document.createElement('span');
+    label.className = 'talk-label';
+    label.textContent = t('talk.label');
+    const counts = document.createElement('span');
+    counts.className = 'talk-counts';
+    const bar = document.createElement('span');
+    bar.className = 'talk-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    for (const id of TALK_ORDER) {
+      if (!n[id]) continue;
+      const c = document.createElement('span');
+      c.className = 'badge ' + BADGE_CLASS[id];
+      c.textContent = `${t('badge.' + id)} × ${n[id]}`;
+      counts.append(c);
+      const seg = document.createElement('i');
+      seg.className = BADGE_CLASS[id];
+      seg.style.flexGrow = String(n[id]);
+      bar.append(seg);
+    }
+    el.append(label, counts, bar);
   }
 
   // ---------- boards
@@ -434,7 +479,7 @@
   // ---------- compose
   async function publish() {
     $('compose-error').textContent = '';
-    const payload = { body: $('body').value, identity: identity(), website: $('website').value, board: composeBoard };
+    const payload = { body: $('body').value, identity: identity(), website: $('website').value, board: composeBoard, verifiedOnly: $('verified-only').checked };
     if (payload.identity === 'pseudonym') {
       payload.pseudonym = $('pseudonym').value;
       payload.tipAddress = $('tip-address').value.trim();
@@ -449,6 +494,7 @@
       const { post } = await api('/api/posts', { method: 'POST', body: JSON.stringify(payload) });
       $('body').value = '';
       $('count').textContent = '0';
+      $('verified-only').checked = false;
       // Show the new post where it lives (and refresh the board counters).
       if (currentBoard && currentBoard !== post.board) currentBoard = post.board;
       await loadFeed();

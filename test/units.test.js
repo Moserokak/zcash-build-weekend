@@ -82,6 +82,7 @@ test('old databases get the replies column on open', async () => {
   assert.equal(reply.parent_id, 1);
   assert.deepEqual(db.listPosts().map((p) => p.body), ['old post']);
   assert.equal(db.listPosts()[0].board, 'campus', 'old posts land on the general board');
+  assert.equal(db.listPosts()[0].verified_only, 0, 'old threads stay open to everyone');
   assert.equal(db.listReplies(1).length, 1);
   db.close();
   rmSync(dir, { recursive: true, force: true });

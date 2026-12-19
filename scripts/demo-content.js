@@ -20,6 +20,13 @@ export const DEMO_POSTS = [
       anon('+1, на втором этаже вообще ноль.'),
     ],
   }),
+  // A verified-only thread: an anonymous question that only signed-in wallets may answer, to stop rumours.
+  anon('Правда, что зимнюю сессию переносят на неделю? Пусть отвечают только подтверждённые аккаунты, слухов уже хватает.', {
+    board: 'campus', hoursAgo: 1.5, verifiedOnly: true,
+    replies: [
+      demo('Student Council', 'student_council', 'Нет, расписание сессии не менялось. Официальное письмо деканата пришло сегодня на почту.'),
+    ],
+  }),
   nick('night_owl', 'Selling my Calculus I textbook (Stewart, 8th ed.), almost new. 5 000 ₸ or ZEC, meet near the main building.', {
     board: 'market', hoursAgo: 2, tip: true,
     replies: [

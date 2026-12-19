@@ -50,12 +50,15 @@ export function openDb(path = ':memory:') {
   // Upgrade databases created before boards existed: old posts go to the general "campus" board.
   if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'board'))
     db.exec("ALTER TABLE posts ADD COLUMN board TEXT NOT NULL DEFAULT 'campus'");
+  // Upgrade databases created before verified-only threads existed: old threads stay open to everyone.
+  if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'verified_only'))
+    db.exec('ALTER TABLE posts ADD COLUMN verified_only INTEGER NOT NULL DEFAULT 0');
   db.exec(INDEXES);
 
   const q = {
     insert: db.prepare(`INSERT INTO posts
-      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address, parent_id, board)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+      (created_at, body, identity_type, display_name, username, picture, author_address, tip_address, parent_id, board, verified_only)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     // board = NULL means "all boards"
     list: db.prepare(`SELECT * FROM posts WHERE hidden = 0 AND parent_id IS NULL AND id < :before
       AND (:board IS NULL OR board = :board) ORDER BY id DESC LIMIT :limit`),
@@ -76,7 +79,7 @@ export function openDb(path = ':memory:') {
     createPost(p) {
       // createdAt is only passed by the demo seed script; the API always uses "now".
       const r = q.insert.run(p.createdAt ?? Date.now(), p.body, p.identityType, p.displayName ?? null, p.username ?? null,
-        p.picture ?? null, p.authorAddress ?? null, p.tipAddress ?? null, p.parentId ?? null, p.board ?? 'campus');
+        p.picture ?? null, p.authorAddress ?? null, p.tipAddress ?? null, p.parentId ?? null, p.board ?? 'campus', p.verifiedOnly ? 1 : 0);
       return this.getPost(Number(r.lastInsertRowid));
     },
     getPost(id) { return q.get.get(id) ?? null; },

@@ -56,6 +56,7 @@ export function publicPost(row) {
     tipAddressVerified: Boolean(row.author_address),
     parentId: row.parent_id ?? null,
     board: row.board || 'campus',
+    verifiedOnly: !row.parent_id && Boolean(row.verified_only),
     lang: detectLang(row.body),
   };
 }
@@ -120,6 +121,10 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
       parentId = parent.parent_id ?? parent.id;
       if (db.countReplies(parentId) >= MAX_REPLIES) return send(res, 400, { error: 'This post has too many replies' });
       board = parent.board;
+      // Verified-only thread: replies must come from a signed-in wallet (ZcashMe, or the labelled demo account).
+      const root = parentId === parent.id ? parent : db.getPost(parentId);
+      if (root.verified_only && (input.identity !== 'zcashme' || !sessionUser(req, res)))
+        return send(res, 403, { error: 'Only verified accounts can reply in this thread' });
     } else {
       const b = cleanBoard(input.board);
       if (!b.ok) return send(res, 400, { error: b.error });
@@ -127,7 +132,9 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     }
 
     const identity = input.identity;
-    const p = { body: body.value, identityType: identity, parentId, board };
+    // Any author, even an anonymous one, may open a thread where only verified accounts can answer.
+    const verifiedOnly = parentId === null && input.verifiedOnly === true;
+    const p = { body: body.value, identityType: identity, parentId, board, verifiedOnly };
     if (identity === 'anonymous') {
       // Nothing about the author is stored, even when signed in.
     } else if (identity === 'pseudonym') {

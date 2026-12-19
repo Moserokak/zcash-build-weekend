@@ -55,6 +55,11 @@
       </label>
     </fieldset>
 
+    <label class="lock-pick">
+      <input type="checkbox" id="verified-only">
+      <span data-i18n="compose.verifiedOnly">🔒 Only verified accounts can reply</span>
+    </label>
+
     <div id="pseudonym-fields" class="extra" hidden>
       <label><span data-i18n="pseudonym.label">Pseudonym</span> <input id="pseudonym" maxlength="32" placeholder="e.g. night_owl" data-i18n-ph="pseudonym.placeholder"></label>
       <label><span data-i18n="tipAddress.label">Tip address (optional, shielded u1… / zs1…)</span>
@@ -107,6 +112,7 @@
   <li class="post card">
     <div class="post-head">
       <span class="board-tag"></span>
+      <span class="lock-tag" hidden></span>
       <img class="avatar" alt="" hidden>
       <span class="badge"></span>
       <span class="author"></span>
@@ -120,8 +126,10 @@
       <button class="reply-btn ghost" aria-expanded="false">💬 Reply</button>
       <button class="report-btn ghost">⚑ Report</button>
     </div>
+    <div class="talk" hidden></div>
     <ol class="replies"></ol>
     <div class="reply-form" hidden>
+      <p class="reply-locked muted small" hidden></p>
       <textarea class="reply-body" rows="2" maxlength="1000"></textarea>
       <div class="row reply-row">
         <select class="reply-identity"></select>

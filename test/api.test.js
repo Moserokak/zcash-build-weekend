@@ -237,6 +237,41 @@ test('replies: each reply picks its own identity and is listed under its post', 
   assert.equal(listed.replies[1].displayName, null);
 });
 
+test('verified-only thread: only a signed-in wallet can reply, even to a reply', async () => {
+  const c = client();
+  // An anonymous author can open a thread where only verified accounts answer.
+  const post = (await c('/api/posts', { method: 'POST', body: { body: 'Is the dean really cancelling exams?', identity: 'anonymous', verifiedOnly: true } })).json.post;
+  assert.equal(post.verifiedOnly, true);
+  const msg = 'Only verified accounts can reply in this thread';
+  for (const body of [
+    { body: 'rumour', identity: 'anonymous', parentId: post.id },
+    { body: 'rumour', identity: 'pseudonym', pseudonym: 'gossip', parentId: post.id },
+    { body: 'fake', identity: 'zcashme', parentId: post.id }, // not signed in
+  ]) {
+    const r = await c('/api/posts', { method: 'POST', body });
+    assert.equal(r.status, 403);
+    assert.equal(r.json.error, msg);
+  }
+  const v = client();
+  await v('/auth/demo');
+  const ok = await v('/api/posts', { method: 'POST', body: { body: 'No, see the official letter', identity: 'zcashme', parentId: post.id } });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.json.post.verifiedOnly, false, 'the flag belongs to the thread, not to replies');
+  // A reply to that reply goes to the same thread, so the rule still applies.
+  const sneaky = await c('/api/posts', { method: 'POST', body: { body: 'lol', identity: 'anonymous', parentId: ok.json.post.id } });
+  assert.equal(sneaky.status, 403);
+  // Signed in but choosing to stay anonymous is not allowed here either.
+  const anonSigned = await v('/api/posts', { method: 'POST', body: { body: 'shh', identity: 'anonymous', parentId: post.id } });
+  assert.equal(anonSigned.status, 403);
+
+  const listed = (await c('/api/posts')).json.posts.find((p) => p.id === post.id);
+  assert.equal(listed.verifiedOnly, true);
+  assert.deepEqual(listed.replies.map((r) => r.identity), ['demo']);
+  // Normal threads stay open, and only true turns the lock on.
+  const open = (await c('/api/posts', { method: 'POST', body: { body: 'Open thread', identity: 'anonymous', verifiedOnly: 'yes' } })).json.post;
+  assert.equal(open.verifiedOnly, false);
+});
+
 test('replies to missing or hidden posts are rejected', async () => {
   const c = client();
   assert.equal((await c('/api/posts', { method: 'POST', body: { body: 'hi', identity: 'anonymous', parentId: 999999 } })).status, 404);

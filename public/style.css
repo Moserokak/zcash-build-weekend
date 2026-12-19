@@ -499,3 +499,7 @@ h1 em { color: rgba(255, 255, 255, .45); }
 .card { background: linear-gradient(160deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .012) 55%, rgba(255, 255, 255, .025)); }
 .compose, #compose-title { scroll-margin-top: 90px; }
 #feed-title { scroll-margin-top: 90px; }
+
+/* no background glows: pure black behind the stars and the glass */
+.sky { background: #000; }
+.sky::before, .sky::after { display: none; }

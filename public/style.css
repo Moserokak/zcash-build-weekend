@@ -374,5 +374,5 @@ footer a { color: var(--text); }
 
 /* ---------- seasonal: a small Santa hat on the "C" of the logo (SVG, no emoji) */
 .brand-c { position: relative; display: inline-block; }
-.hat { position: absolute; left: -7px; top: -15px; width: 26px; height: 21px; transform: rotate(-14deg); transform-origin: 30% 90%; pointer-events: none; }
+.hat { position: absolute; left: -3px; top: -7px; width: 16px; height: 14px; transform: rotate(-12deg); transform-origin: 30% 85%; pointer-events: none; }
 .brand:hover .hat { transform: rotate(-6deg); transition: transform .3s var(--ease); }

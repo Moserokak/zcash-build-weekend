@@ -355,3 +355,14 @@ footer a { color: inherit; font-weight: 700; }
 .zm-preview.zm-bad { border-color: var(--bad); color: var(--bad); }
 .zm-note { margin: 0 0 10px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--mint); font-size: 14px; font-weight: 600; }
 .zm-note.warning { background: #fff3c4; }
+
+/* ---------- sealed answers */
+.seal-tag { font: 700 11px/1 var(--display); padding: 5px 9px; border: 1.5px solid var(--ink); border-radius: 999px; background: #e7ddff; color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.seal-tag:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+.seal-hash { display: block; margin-top: 4px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font: 12px/1.4 ui-monospace, Consolas, monospace; word-break: break-all; }
+.seal-status { padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; font-size: 14px; font-weight: 600; word-break: break-all; }
+.seal-status.ok, .seal-result.ok { background: var(--mint); }
+.seal-status.bad, .seal-result.bad { background: #ffd6d6; }
+.seal-status a { color: var(--ink); }
+.seal-result { margin: 6px 0 10px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; font-size: 14px; transition: background .2s; }
+#seal-try { width: 100%; }

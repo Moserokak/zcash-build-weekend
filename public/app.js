@@ -325,6 +325,20 @@
     li.querySelector('.post-body').textContent = p.body;
     setupTranslate(p, li);
 
+    // Sealed answers: tag on sealed posts, "Seal" button for the signed-in author.
+    const sealTag = li.querySelector('.seal-tag');
+    if (p.seal) {
+      sealTag.hidden = false;
+      sealTag.textContent = t('seal.tag');
+      sealTag.onclick = () => openSeal(p);
+    } else sealTag.remove();
+    const sealBtn = li.querySelector('.seal-btn');
+    sealBtn.textContent = t('seal.btn');
+    if (!p.seal && me.user && (p.identity === 'zcashme' || p.identity === 'demo') && p.username === me.user.username) {
+      sealBtn.hidden = false;
+      sealBtn.onclick = () => openSeal(p);
+    }
+
     const tipBtn = li.querySelector('.tip-btn');
     tipBtn.textContent = t('post.tip');
     if (p.tipAddress) {
@@ -514,6 +528,99 @@
     }
   }
 
+  // ---------- sealed answers
+  // Same bytes as src/seal.js sealCanonical(): the browser recomputes the fingerprint itself.
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  let sealInfo = null; let sealPost = null;
+  function qrInto(el, text) {
+    el.textContent = '';
+    if (typeof window.qrcode !== 'function') { el.textContent = t('tip.qrFailed'); return; }
+    const qr = window.qrcode(0, 'M');
+    qr.addData(text, 'Byte');
+    qr.make();
+    const img = document.createElement('img');
+    img.src = qr.createDataURL(5, 8);
+    img.alt = t('tip.qrAlt');
+    el.append(img);
+  }
+  async function openSeal(p) {
+    sealPost = p;
+    try { sealInfo = await api(`/api/posts/${p.id}/seal`); } catch (e) { flash(e.message, 'error'); return; }
+    renderSeal();
+    $('seal-dialog').showModal();
+  }
+  function renderSeal() {
+    const s = sealInfo;
+    if (!s) return;
+    const sealed = Boolean(s.seal);
+    $('seal-title').textContent = t(sealed ? 'seal.titleSealed' : 'seal.title');
+    $('seal-intro').textContent = t('seal.intro');
+    $('seal-hash-label').textContent = sealed ? t('seal.hashLabel') : t('seal.notSealed');
+    $('seal-hash').textContent = sealed ? s.seal.hash : s.hash;
+    $('seal-close').textContent = t('seal.close');
+    const status = $('seal-status');
+    status.hidden = !sealed;
+    if (sealed) {
+      status.textContent = t(s.seal.intact ? 'seal.okStatus' : 'seal.badStatus');
+      status.className = 'seal-status ' + (s.seal.intact ? 'ok' : 'bad');
+      const a = document.createElement(s.seal.explorer ? 'a' : 'code');
+      a.textContent = s.seal.txid.slice(0, 10) + '…' + s.seal.txid.slice(-6);
+      if (s.seal.explorer) { a.href = s.seal.explorer; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      status.append(a);
+    }
+    // Sending part: only for the author of an unsealed post.
+    const send = $('seal-send');
+    send.hidden = sealed || !s.canSeal;
+    $('seal-error').textContent = '';
+    const status2 = !sealed && !s.target ? t('err.sealOff') : '';
+    $('seal-check-off').textContent = status2;
+    $('seal-check-off').hidden = !status2;
+    if (!send.hidden) {
+      $('seal-how').textContent = t(s.target.kind === 'board' ? 'seal.howBoard' : 'seal.howAuthor', { amount: s.amount });
+      $('seal-txid-label').textContent = t('seal.txid');
+      $('seal-save').textContent = t('seal.save');
+      $('seal-open').textContent = t('seal.open');
+      try {
+        const uri = Z.buildPaymentUri({ address: s.target.address, amount: s.amount, memo: s.memo });
+        $('seal-uri').value = uri;
+        $('seal-open').href = uri;
+        qrInto($('seal-qr'), uri);
+      } catch (e) { $('seal-uri').value = e.message; }
+    }
+    // Checking part: edit the text, the browser recomputes the fingerprint.
+    $('seal-check').hidden = !sealed;
+    if (sealed) {
+      $('seal-check-title').firstElementChild.textContent = t('seal.checkTitle');
+      $('seal-try').value = JSON.parse(s.canonical)[5];
+      $('seal-memo-help').textContent = t('seal.memoHelp');
+      $('seal-memo').textContent = s.memo;
+      checkSealText();
+    }
+  }
+  async function checkSealText() {
+    if (!sealInfo || !sealInfo.seal) return;
+    const parts = JSON.parse(sealInfo.canonical);
+    parts[5] = $('seal-try').value;
+    const h = await sha256Hex(JSON.stringify(parts));
+    const ok = h === sealInfo.seal.hash;
+    const r = $('seal-result');
+    r.className = 'seal-result ' + (ok ? 'ok' : 'bad');
+    r.textContent = t(ok ? 'seal.match' : 'seal.nomatch') + ' · ' + h.slice(0, 16) + '…';
+  }
+  async function saveSeal() {
+    try {
+      await api(`/api/posts/${sealPost.id}/seal`, { method: 'POST', body: JSON.stringify({ txid: $('seal-txid').value.trim() }) });
+      $('seal-txid').value = '';
+      sealInfo = await api(`/api/posts/${sealPost.id}/seal`);
+      renderSeal();
+      flash(() => t('seal.done'), 'ok');
+      loadFeed(true);
+    } catch (e) { $('seal-error').textContent = e.message; }
+  }
+
   // ---------- zcash.me directory (public lookup, done by our server)
   const ZCASHME_BASE = 'https://zcash.me/';
   function zcashMeName(v) {
@@ -588,6 +695,7 @@
     onIdentityChange();
     renderTipTitle();
     if (tipPost) updateTip();
+    if (sealInfo && $('seal-dialog').open) renderSeal();
     $('compose-error').textContent = '';
     if (typeof flashMsg === 'function') $('flash').textContent = flashMsg();
     loadFeed();
@@ -620,6 +728,8 @@
     $('publish').addEventListener('click', publish);
     $('refresh').addEventListener('click', () => loadFeed());
     $('tip-amount').addEventListener('input', updateTip);
+    $('seal-try').addEventListener('input', checkSealText);
+    $('seal-save').addEventListener('click', saveSeal);
     await loadFeed();
     if (replyAfter && me.user) {
       const li = document.querySelector(`.feed > .post[data-id="${replyAfter}"]`);

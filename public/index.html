@@ -110,6 +110,36 @@
   </form>
 </dialog>
 
+<dialog id="seal-dialog">
+  <form method="dialog" class="tip seal">
+    <h3 id="seal-title"></h3>
+    <p id="seal-intro" class="muted small"></p>
+    <div id="seal-status" class="seal-status" hidden></div>
+    <label class="small"><span id="seal-hash-label"></span>
+      <code id="seal-hash" class="seal-hash"></code></label>
+    <p id="seal-check-off" class="warning small" hidden></p>
+    <div id="seal-send">
+      <p id="seal-how" class="small"></p>
+      <div id="seal-qr" class="qr"></div>
+      <textarea id="seal-uri" readonly rows="3"></textarea>
+      <label><span id="seal-txid-label"></span> <input id="seal-txid" placeholder="64 hex characters" autocomplete="off" spellcheck="false"></label>
+      <p id="seal-error" class="error small" role="alert"></p>
+      <div class="row">
+        <a id="seal-open" class="button ghost" href="#"></a>
+        <button type="button" id="seal-save" class="button"></button>
+      </div>
+    </div>
+    <div id="seal-check">
+      <p id="seal-check-title" class="small"><b></b></p>
+      <textarea id="seal-try" rows="3"></textarea>
+      <div id="seal-result" class="seal-result"></div>
+      <p id="seal-memo-help" class="muted small"></p>
+      <code id="seal-memo" class="seal-hash"></code>
+    </div>
+    <div class="row"><button value="close" class="ghost" id="seal-close"></button></div>
+  </form>
+</dialog>
+
 <template id="post-tpl">
   <li class="post card">
     <div class="post-head">
@@ -119,6 +149,7 @@
       <span class="badge"></span>
       <span class="author"></span>
       <a class="zm-link" hidden target="_blank" rel="noopener noreferrer"></a>
+      <button type="button" class="seal-tag" hidden></button>
       <time class="muted small"></time>
     </div>
     <p class="post-body"></p>
@@ -126,6 +157,7 @@
     <div class="post-actions">
       <button class="tip-btn ghost" hidden>💛 Tip</button>
       <button class="translate-btn ghost" hidden>🌐 Translate</button>
+      <button class="seal-btn ghost" hidden>🔏 Seal on Zcash</button>
       <button class="reply-btn ghost" aria-expanded="false">💬 Reply</button>
       <button class="report-btn ghost">⚑ Report</button>
     </div>

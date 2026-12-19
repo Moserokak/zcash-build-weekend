@@ -13,6 +13,7 @@ import { createOidcClient } from './src/oidc.js';
 import { createSessionStore } from './src/sessions.js';
 import { createRateLimiter } from './src/ratelimit.js';
 import { createZcashMeDirectory, parseZcashMeHandle } from './src/zcashme-directory.js';
+import { sealCanonical, sealHash, sealMemo, cleanTxid, explorerTxUrl } from './src/seal.js';
 import { cleanBody, cleanPseudonym, cleanTipAddress, cleanPictureUrl, cleanBoard, BOARDS, ZcashUtils } from './src/validate.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -41,6 +42,10 @@ export function loadConfig(env = process.env) {
     mymemoryUrl: env.MYMEMORY_URL || undefined,
     // Public zcash.me directory (key-less /api/lookup) used for "tips go to zcash.me/name".
     zcashmeDirectoryUrl: env.ZCASHME_DIRECTORY_URL || 'https://zcash.me',
+    // Sealed answers: shielded address of the board that receives seal transactions (its viewing key can be
+    // published so anyone can read the memos). Without it, verified authors seal to their own address.
+    sealAddress: env.SEAL_ADDRESS || '',
+    sealAmount: env.SEAL_AMOUNT || '0.0001',
   };
 }
 
@@ -62,6 +67,8 @@ export function publicPost(row) {
     verifiedOnly: !row.parent_id && Boolean(row.verified_only),
     // Tips of this pseudonym post go to the address published on zcash.me/<tipProfile>.
     tipProfile: row.tip_profile ? { username: row.tip_profile, addressVerified: Boolean(row.tip_profile_verified) } : null,
+    // Sealed: the author attached a Zcash txid whose memo carries this fingerprint.
+    seal: row.seal_txid ? { txid: row.seal_txid, hash: row.seal_hash, sealedAt: row.sealed_at } : null,
     lang: detectLang(row.body),
   };
 }
@@ -199,6 +206,52 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
     if (r.error) return send(res, r.status, { error: r.error });
     const { username, displayName, addressVerified, links } = r.profile;
     return send(res, 200, { profile: { username, displayName, addressVerified, links, address: r.address } });
+  }
+
+  // ---------- sealed answers
+  function sealOwner(row, user) {
+    return Boolean(user && row && (row.identity_type === 'zcashme' || row.identity_type === 'demo') &&
+      row.username === user.username && row.author_address === user.address);
+  }
+  async function sealTarget(row) {
+    // The board's address if configured (public verification with its viewing key), else the verified author's own.
+    const addr = config.sealAddress || (row.identity_type === 'zcashme' ? row.author_address : '');
+    if (!addr) return null;
+    const info = await ZcashUtils.inspectAddress(addr);
+    return info.valid && info.shielded ? { address: addr, network: info.network, kind: config.sealAddress ? 'board' : 'author' } : null;
+  }
+
+  // GET /api/posts/:id/seal -> fingerprint, memo and where to send the seal transaction.
+  async function getSeal(req, res, id) {
+    const row = db.getPost(id);
+    if (!row || row.hidden) return send(res, 404, { error: 'Post not found' });
+    const hashNow = sealHash(row);
+    const target = row.seal_address ? await (async () => { const i = await ZcashUtils.inspectAddress(row.seal_address); return { address: row.seal_address, network: i.network, kind: row.seal_address === config.sealAddress ? 'board' : 'author' }; })() : await sealTarget(row);
+    return send(res, 200, {
+      canonical: sealCanonical(row), hash: hashNow, memo: sealMemo(row.id, row.seal_hash || hashNow),
+      amount: config.sealAmount, target,
+      canSeal: !row.seal_txid && sealOwner(row, sessionUser(req, res)) && Boolean(target),
+      seal: row.seal_txid ? {
+        txid: row.seal_txid, hash: row.seal_hash, sealedAt: row.sealed_at, intact: row.seal_hash === hashNow,
+        explorer: target ? explorerTxUrl(target.network, row.seal_txid) : null,
+      } : null,
+    });
+  }
+
+  // POST /api/posts/:id/seal {txid} -> only the author, only once.
+  async function postSeal(req, res, id) {
+    checkOrigin(req);
+    const input = await readJson(req);
+    const row = db.getPost(id);
+    if (!row || row.hidden) return send(res, 404, { error: 'Post not found' });
+    if (!sealOwner(row, sessionUser(req, res))) return send(res, 403, { error: 'Only the author can seal this post' });
+    if (row.seal_txid) return send(res, 409, { error: 'This post is already sealed' });
+    const txid = cleanTxid(input.txid);
+    if (!txid) return send(res, 400, { error: 'Invalid transaction ID' });
+    const target = await sealTarget(row);
+    if (!target) return send(res, 400, { error: 'Sealing is not configured' });
+    db.setSeal(txid, sealHash(row), target.address, Date.now(), id);
+    return send(res, 200, { post: publicPost(db.getPost(id)) });
   }
 
   function listPosts(req, res, url) {
@@ -342,6 +395,9 @@ export function createApp(config, { fetchImpl = fetch } = {}) {
       const tm = path.match(/^\/api\/posts\/(\d+)\/translation$/);
       if (tm && req.method === 'GET') return await translatePost(req, res, Number(tm[1]), url);
       if (m && !m[2] && req.method === 'DELETE') return adminDelete(req, res, Number(m[1]));
+      const sm = path.match(/^\/api\/posts\/(\d+)\/seal$/);
+      if (sm && req.method === 'GET') return await getSeal(req, res, Number(sm[1]));
+      if (sm && req.method === 'POST') return await postSeal(req, res, Number(sm[1]));
       if (path === '/api/me' && req.method === 'GET') return me(req, res);
       const zm = path.match(/^\/api\/zcashme\/([^/]+)$/);
       if (zm && req.method === 'GET') return await zcashMeLookup(req, res, decodeURIComponent(zm[1]));

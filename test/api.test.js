@@ -71,7 +71,7 @@ let app, base;
 before(async () => {
   await startMock();
   const port = 0;
-  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google', ZCASHME_DIRECTORY_URL: mockUrl });
+  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google', ZCASHME_DIRECTORY_URL: mockUrl, SEAL_ADDRESS: UA });
   app = createApp(cfg);
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
@@ -312,6 +312,42 @@ test('zcash.me: tips go to the address the profile published, typed addresses ar
   // a plain address still works as before (no zcash.me involved)
   const plain = (await c('/api/posts', { method: 'POST', body: { body: 'plain', identity: 'pseudonym', pseudonym: 'plain_one', tipAddress: UA } })).json.post;
   assert.equal(plain.tipProfile, null);
+});
+
+test('sealed answers: only the author attaches a txid, once; tampering with the stored text is detected', async () => {
+  const author = client(); const other = client();
+  await author('/auth/demo');
+  const post = (await author('/api/posts', { method: 'POST', body: { body: 'Exams are NOT moved. Official.', identity: 'zcashme' } })).json.post;
+  assert.equal(post.seal, null);
+
+  const info = (await author(`/api/posts/${post.id}/seal`)).json;
+  assert.match(info.hash, /^[0-9a-f]{64}$/);
+  assert.equal(info.hash, createHash('sha256').update(info.canonical).digest('hex'), 'fingerprint = sha256(canonical)');
+  assert.equal(info.memo, `CampusBoard seal #${post.id} sha256:${info.hash}`);
+  assert.equal(info.target.kind, 'board');
+  assert.equal(info.canSeal, true);
+  assert.equal((await other(`/api/posts/${post.id}/seal`)).json.canSeal, false);
+
+  const txid = 'ab'.repeat(32);
+  assert.equal((await other(`/api/posts/${post.id}/seal`, { method: 'POST', body: { txid } })).status, 403);
+  assert.equal((await author(`/api/posts/${post.id}/seal`, { method: 'POST', body: { txid: 'nope' } })).json.error, 'Invalid transaction ID');
+  const sealed = await author(`/api/posts/${post.id}/seal`, { method: 'POST', body: { txid: txid.toUpperCase() } });
+  assert.equal(sealed.status, 200);
+  assert.deepEqual({ txid: sealed.json.post.seal.txid, hash: sealed.json.post.seal.hash }, { txid, hash: info.hash });
+  assert.equal((await author(`/api/posts/${post.id}/seal`, { method: 'POST', body: { txid: 'cd'.repeat(32) } })).status, 409);
+
+  let check = (await other(`/api/posts/${post.id}/seal`)).json;
+  assert.equal(check.seal.intact, true);
+  assert.match(check.seal.explorer, new RegExp(`/transactions/${txid}$`));
+  // Someone with database access quietly edits the post: the seal no longer matches.
+  app.db.raw.prepare('UPDATE posts SET body = ? WHERE id = ?').run('Exams ARE moved.', post.id);
+  check = (await other(`/api/posts/${post.id}/seal`)).json;
+  assert.equal(check.seal.intact, false);
+  assert.equal(check.memo, `CampusBoard seal #${post.id} sha256:${info.hash}`, 'memo still shows the sealed fingerprint');
+
+  // Anonymous and pseudonymous posts have no account to prove authorship: they cannot be sealed.
+  const anon = (await other('/api/posts', { method: 'POST', body: { body: 'anon', identity: 'anonymous' } })).json.post;
+  assert.equal((await other(`/api/posts/${anon.id}/seal`, { method: 'POST', body: { txid } })).status, 403);
 });
 
 test('replies to missing or hidden posts are rejected', async () => {

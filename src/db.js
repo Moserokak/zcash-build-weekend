@@ -54,6 +54,13 @@ export function openDb(path = ':memory:') {
   if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'verified_only'))
     db.exec('ALTER TABLE posts ADD COLUMN verified_only INTEGER NOT NULL DEFAULT 0');
   // zcash.me profile whose published address receives tips (pseudonym posts), and whether zcash.me marks it verified.
+  // Sealed answers: txid of the author's Zcash transaction whose memo carries the post fingerprint.
+  if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'seal_txid')) {
+    db.exec('ALTER TABLE posts ADD COLUMN seal_txid TEXT');
+    db.exec('ALTER TABLE posts ADD COLUMN seal_hash TEXT');
+    db.exec('ALTER TABLE posts ADD COLUMN seal_address TEXT');
+    db.exec('ALTER TABLE posts ADD COLUMN sealed_at INTEGER');
+  }
   if (!db.prepare('PRAGMA table_info(posts)').all().some((c) => c.name === 'tip_profile')) {
     db.exec('ALTER TABLE posts ADD COLUMN tip_profile TEXT');
     db.exec('ALTER TABLE posts ADD COLUMN tip_profile_verified INTEGER NOT NULL DEFAULT 0');
@@ -75,12 +82,14 @@ export function openDb(path = ':memory:') {
     countReports: db.prepare(`SELECT COUNT(*) AS n FROM reports WHERE post_id = ?`),
     setReports: db.prepare(`UPDATE posts SET reports = ?, hidden = CASE WHEN ? >= ? THEN 1 ELSE hidden END WHERE id = ?`),
     hide: db.prepare(`UPDATE posts SET hidden = 1 WHERE id = ?`),
+    setSeal: db.prepare(`UPDATE posts SET seal_txid = ?, seal_hash = ?, seal_address = ?, sealed_at = ? WHERE id = ? AND seal_txid IS NULL`),
     getTr: db.prepare(`SELECT text FROM translations WHERE post_id = ? AND lang = ?`),
     putTr: db.prepare(`INSERT OR REPLACE INTO translations (post_id, lang, text, created_at) VALUES (?, ?, ?, ?)`),
   };
 
   return {
     raw: db,
+    setSeal(txid, hash, address, at, id) { return q.setSeal.run(txid, hash, address, at, id).changes === 1; },
     createPost(p) {
       // createdAt is only passed by the demo seed script; the API always uses "now".
       const r = q.insert.run(p.createdAt ?? Date.now(), p.body, p.identityType, p.displayName ?? null, p.username ?? null,

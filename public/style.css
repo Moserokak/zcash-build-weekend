@@ -376,7 +376,7 @@ footer a { color: var(--text); }
 .brand { align-items: center; gap: 10px; }
 .brand-mark { position: relative; display: inline-flex; width: 30px; height: 30px; color: #fff; }
 .mono { width: 30px; height: 30px; }
-.hat { position: absolute; left: -4px; top: -9px; width: 18px; height: 15px; transform: rotate(-16deg); transform-origin: 30% 85%; pointer-events: none; }
+.hat { position: absolute; left: -4px; top: -7px; width: 22px; height: 20px; transform: rotate(-18deg); transform-origin: 35% 85%; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
 .brand:hover .hat { transform: rotate(-6deg); transition: transform .3s var(--ease); }
 
 /* ---------- dark liquid glass

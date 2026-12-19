@@ -1,6 +1,9 @@
 # Сценарий демо-видео Campus Board (≤ 3:00)
 
-Правила организаторов: запись экрана и голос. Лицо, слайды и монтаж не нужны. Показывать то, что **работает**, а не планы.
+Правила организаторов: запись экрана и голос. Лицо и монтаж не нужны. Показывать то, что **работает**, а не планы.
+
+Видео состоит из трёх частей, как у сильных команд: **слайды** (о чём проект) → **живой показ сайта** → **слайды** (приватность и финал).
+Слайды уже готовы в проекте: http://localhost:3000/slides.html. Листать: стрелка → или пробел, назад: ←, полный экран: **F**.
 Жюри говорит по-английски, поэтому ниже готовые фразы на английском. Читать можно с листа, медленно. Если трудно, можно говорить по-русски.
 
 ## Подготовка (за час до записи)
@@ -16,18 +19,34 @@
 - [ ] Закрыть всё лишнее, выключить уведомления. **Не показывать** сид-фразу, ключи и баланс основного кошелька.
 - [ ] Прогнать сценарий 2 раза без записи. Засечь время.
 
-## Сценарий
+## Как записать (Windows, без лишних программ)
+
+1. Откройте браузер, вкладка 1: http://localhost:3000/slides.html, вкладка 2: http://localhost:3000. Нажмите **F11** (браузер на весь экран).
+2. Нажмите **Win + G**, откроется Xbox Game Bar. В окне «Запись» включите микрофон (значок 🎙), или позже нажмите **Win + Alt + M**.
+3. Встаньте на вкладку со слайдами и нажмите **Win + Alt + R**: запись началась. Ещё раз **Win + Alt + R**: запись остановлена.
+4. Видео появится в папке «Видео → Клипы» (`C:\Users\<вы>\Videos\Captures`).
+5. Переключаться между вкладками: **Ctrl + Tab**. Game Bar записывает одно окно браузера, поэтому всё делайте в нём (кроме телефона).
+6. Ошиблись? Ничего страшного: начните запись заново. Или пришлите видео сюда, обрежем лишнее.
+
+## Сценарий (≈ 2:45)
 
 ⭐ — главный, уникальный момент. Его нельзя вырезать.
 
 | Время | Что на экране | Что говорить |
 | --- | --- | --- |
-| **0:00–0:20** | Главная страница, лента. Нажать вкладки 📚 Study и 🛒 Market, потом ✦ All | *"This is Campus Board, a message board for students. On campus you usually choose between anonymous boards full of rumours and fakes, or real-name apps where speaking up is risky. Here you decide per post how much you reveal."* |
-| **0:20–0:45** | Пощёлкать три карточки Anonymous → Pseudonym → Verified Zcash, показать, как меняется строка «Stored: …». Выбрать Pseudonym, ввести `Verified Bob` и нажать Publish → ошибка | *"Three identity levels. Anonymous stores only the text and time: no IP, no account. Pseudonym is a nickname. Verified Zcash proves you own a Zcash wallet. And you can't fake the badge: names like 'Verified Bob' are rejected."* |
-| ⭐ **0:45–1:35** | **Слух против правды.** Выбрать Anonymous. Написать: `Is it true the winter exams are moved by a week?` Поставить галочку **🔒 Only verified accounts can reply**. Publish → на пост «падает» печать 🔒. Нажать 💬 Reply → форма трясётся: «Only verified accounts can reply here». Нажать **Use demo account** → страница сама возвращается к форме ответа. Написать `No, the schedule didn't change. Official letter from the dean today.` → Reply. Показать полосу **Who's talking** | *"Here is what makes Campus Board different. I ask anonymously, but I lock the thread: only verified wallets may answer. No anonymous rumours in the replies. The server enforces it, even for replies to replies. Now I sign in, and my answer is accepted. The 'Who's talking' bar shows readers at a glance who stands behind a discussion. Sign-in here is a demo account, clearly labelled DEMO, because ZcashMe can't register localhost; the real ZcashMe flow is implemented and tested."* |
-| **1:35–2:15** | **Чаевые:** вкладка 🛒 Market, у поста `night_owl` нажать 💛 Tip, показать предупреждение «not verified», QR. Отсканировать телефоном, показать в кошельке адрес, сумму и мемо `Tip for Campus Board post #N`. Отправить. Показать транзакцию в кошельке (можно заранее подтверждённую) | *"Readers can tip authors in ZEC. The app builds a ZIP-321 payment request with a memo. My wallet reads the address, amount and memo. The payment is shielded: only the author sees who paid and what the memo says. The site never touches the funds."* |
-| **2:15–2:40** | Нажать **РУС**: интерфейс на русском, английские посты переведены («🌐 Translated from…», «Show original»). Потом **ҚАЗ** | *"Kazakhstan campuses speak three languages, so the interface works in English, Russian and Kazakh, and posts are translated by the server: the reader's browser never talks to a translation service."* |
-| **2:40–3:00** | Вернуть **EN**, прокрутить ленту наверх | *"No third-party scripts or trackers, one Node server, 34 automated tests. Code and privacy notes are in the README. Speak freely, answer honestly. Thank you!"* |
+| **0:00–0:08** | Слайд 1 «Campus Board» | *"Hi! This is Campus Board, built for Zcash Build Weekend, category two: identity, access and communication."* |
+| **0:08–0:20** | Слайд 2 «The problem» | *"Students want to speak up about campus life. But anonymous boards spread rumours, and real-name apps keep people quiet."* |
+| **0:20–0:32** | Слайд 3 «How it works» | *"On Campus Board every post picks who you are: anonymous, a pseudonym, or a verified Zcash wallet. And readers can tip any author in shielded ZEC."* |
+| **0:32–0:42** | Слайд 4 «The new idea», дождаться печати 🔒 | *"And the new idea: ask anonymously, but get answers you can trust."* |
+| **0:42–0:45** | Слайд 5 «Let's try it» → **Ctrl + Tab** на сайт | *"Let's try it."* |
+| **0:45–1:00** | Сайт. Пощёлкать карточки Anonymous → Pseudonym → Verified Zcash, показать строку «Stored: …». Pseudonym + `Verified Bob` → Publish → ошибка | *"Anonymous stores only the text and time: no IP, no account. Pseudonym is a nickname. And nobody can fake the badge: 'Verified Bob' is rejected."* |
+| ⭐ **1:00–1:45** | Выбрать Anonymous. Написать `Is it true the winter exams are moved by a week?` Поставить галочку **🔒 Only verified accounts can reply**. Publish → печать 🔒. Нажать 💬 Reply → форма трясётся. Нажать **Use demo account** → форма ответа открылась сама. Написать `No, the schedule didn't change. Official letter from the dean today.` → Reply. Показать полосу **Who's talking** | *"I ask anonymously, but I lock the thread: only verified wallets may answer. No anonymous rumours in the replies, and the server enforces it. Now I sign in and my answer is accepted. The 'Who's talking' bar shows who stands behind a discussion. This is a demo account, clearly labelled DEMO, because ZcashMe can't register localhost. The real ZcashMe sign-in is implemented and tested."* |
+| **1:45–2:20** | **Чаевые:** вкладка 🛒 Market, у поста `night_owl` нажать 💛 Tip, QR. Отсканировать телефоном, показать в кошельке адрес, сумму и мемо, отправить. Показать транзакцию в кошельке | *"Readers can tip authors in ZEC. The app builds a ZIP-321 payment request with a memo. The payment is shielded: only the author sees who paid. The site never touches the funds."* |
+| **2:20–2:30** | Нажать **РУС**, потом **ҚАЗ**: страница и посты переводятся | *"The interface works in English, Russian and Kazakh, and posts are translated by the server."* |
+| **2:30–2:40** | **Ctrl + Tab** на слайды, слайд 6 «Privacy» | *"Tips are shielded, anonymous posts store no IP, and the page loads nothing from third parties."* |
+| **2:40–2:48** | Слайд 7 «Try it yourself» | *"Code, tests and honest limits are in the README. Speak freely, answer honestly. Thank you!"* |
+
+Перед записью: на вкладке со слайдами нажмите ← несколько раз, чтобы начать со слайда 1. Слайд 5 «Let's try it» стоит перед сайтом, поэтому после сайта на вкладке со слайдами нажмите → один раз, чтобы попасть на слайд 6.
 
 ## Если что-то пошло не так
 - Печать 🔒 не появилась: вы опубликовали без галочки. Просто опубликуйте ещё раз с галочкой.

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Board · demo slides</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="slides.css">
+</head>
+<body>
+<!-- Title cards for the demo video. → / Space / click: next · ←: back · F: full screen. -->
+<main id="deck">
+
+  <section class="slide s-yellow">
+    <p class="kicker">Zcash Build Weekend · Category II · Identity, Access &amp; Communication</p>
+    <h1 class="mega">Campus<br>Board</h1>
+    <p class="lead">Speak freely. <mark>Answer honestly.</mark></p>
+    <span class="big-z" aria-hidden="true">ⓩ</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">The problem</p>
+    <h2>Anonymous boards spread rumours.<br><mark>Real-name apps keep people quiet.</mark></h2>
+    <div class="cards two">
+      <div class="card c-ink pop"><b>🕶 Anonymous board</b><span>Spam, fakes, "I heard that…"</span></div>
+      <div class="card c-white pop"><b>🪪 Real-name app</b><span>Saying something unpopular is risky</span></div>
+    </div>
+    <p class="note pop">Students need a middle ground, decided <b>post by post</b>.</p>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">How it works</p>
+    <h2>Every post picks <mark>who you are.</mark></h2>
+    <div class="cards three">
+      <div class="card c-ink pop"><b>🕶 Anonymous</b><span>Only text and time. No IP, no account.</span></div>
+      <div class="card c-lilac pop"><b>🎭 Pseudonym</b><span>Any nickname, not linked to a wallet.</span></div>
+      <div class="card c-mint pop"><b>✅ Verified Zcash</b><span>Proven wallet owner via ZcashMe.</span></div>
+    </div>
+    <p class="note pop">💛 Readers can tip any author in <b>shielded ZEC</b> (ZIP-321 QR code).</p>
+  </section>
+
+  <section class="slide s-ink">
+    <p class="kicker">The new idea</p>
+    <h2>Ask anonymously.<br><mark>Get answers you can trust.</mark></h2>
+    <div class="lock-demo">
+      <div class="mini-post pop"><span class="tag">🕶 Anonymous</span> Is it true the winter exams are moved?</div>
+      <div class="stamp" aria-hidden="true">🔒 VERIFIED REPLIES ONLY</div>
+    </div>
+    <p class="note pop">The server refuses every reply that doesn't come from a signed-in Zcash wallet.</p>
+  </section>
+
+  <section class="slide s-paper">
+    <p class="kicker">Live demo</p>
+    <h1 class="mega small">Let's try it.</h1>
+    <p class="lead">localhost:3000</p>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">Privacy</p>
+    <h2>What stays <mark>private.</mark></h2>
+    <div class="cards three">
+      <div class="card c-mint pop"><b>Tips</b><span>Amount, sender and memo are shielded on-chain. The site never touches funds.</span></div>
+      <div class="card c-ink pop"><b>Anonymous posts</b><span>No IP, no account stored, even when you are signed in.</span></div>
+      <div class="card c-white pop"><b>The page</b><span>No third-party scripts, fonts or trackers. Translation runs on the server.</span></div>
+    </div>
+    <p class="note pop">Honest limits are in the README: demo sign-in is labelled DEMO, Sybil risk, trust in ZcashMe.</p>
+  </section>
+
+  <section class="slide s-yellow">
+    <p class="kicker">Try it yourself</p>
+    <h2>Speak freely.<br><mark>Answer honestly.</mark></h2>
+    <pre class="cmd pop">git clone github.com/Moserokak/zcash-build-weekend
+npm start</pre>
+    <p class="note pop">Node 22+ · zero npm dependencies · 34 automated tests · EN / RU / KK</p>
+    <span class="big-z" aria-hidden="true">ⓩ</span>
+  </section>
+
+</main>
+<footer class="foot"><span>Campus Board · Zcash Build Weekend 2026</span><span id="pager"></span></footer>
+<script src="slides.js"></script>
+</body>
+</html>

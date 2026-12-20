@@ -28,6 +28,26 @@ Open http://localhost:3000 and try:
 | 8 | With `SEAL_ADDRESS` set: as the demo account, post and click **Seal on Zcash** | Fingerprint, memo and a ZIP-321 QR; after a txid, a "Sealed" tag whose check breaks if you edit one word | Official answers can't be quietly rewritten |
 | 9 | `npm test` | `pass 41, fail 0` | Includes a test that the database has no column for IPs, emails or phones and stores none |
 
+### ✅ What's verified (real Zcash testnet transaction)
+A post on the board was **sealed with a real shielded transaction on Zcash testnet** (Dec 20, 2026), sent from Zingo PC 3.1.1:
+
+| | |
+| --- | --- |
+| Transaction | [`04b3f2a5ce72c4676aa534fd5fe16803a98af9eae9d5578dc712bb9081d531b4`](https://testnet.zcashexplorer.app/transactions/04b3f2a5ce72c4676aa534fd5fe16803a98af9eae9d5578dc712bb9081d531b4) |
+| Block | 4765756 (testnet), fully shielded (Ironwood → Ironwood), 0.0001 TAZ + 0.00002 TAZ fee |
+| Encrypted memo | `CampusBoard seal #675 sha256:f3a3a80417fd33660647ac27d5d7a0ccc342f396e1992ff3d44b8d1ae6d2affb` |
+| Receiving address | `utest13qv6rsffltjh7hx98002tr7j98986a8aq4fftn66ef6j9tddvrz7es306a3cf55gpgrh9x00cnvq30kuncedf4skuwyca2lrk569h5m3` (the board's `SEAL_ADDRESS`) |
+| Proof file | [`docs/proofs/seal-675-testnet.json`](docs/proofs/seal-675-testnet.json): run `npm run verify -- docs/proofs/seal-675-testnet.json` |
+| Funding | testnet faucet payment [`a2a6244e…e4e5f4a0`](https://testnet.zcashexplorer.app/transactions/a2a6244e70dd9a6a077927b30453ef85ebb81f93624deb32eb82780ce4e5f4a0) (0.125 TAZ) |
+
+The explorer shows only that a shielded transaction exists: amount, sender and memo are encrypted. The memo is visible in the receiving wallet (screenshot below), and the proof file shows that this memo is the fingerprint of post #675's exact text, author and time.
+
+| In the wallet: the decrypted memo | In the explorer: shielded, mined |
+| --- | --- |
+| ![Zingo PC shows the memo CampusBoard seal #675 sha256:f3a3…](docs/proofs/seal-675-wallet.png) | ![Testnet explorer: transaction 04b3f2a5…, block 4765756, shielded](docs/proofs/seal-675-explorer.png) |
+
+`.env.example` presets this testnet address as `SEED_TIP_ADDRESS` and `SEAL_ADDRESS`, so after `cp .env.example .env && npm run seed` every **Tip** and **Message privately** QR in the demo is a working testnet payment request (to the project owner's wallet; TAZ has no value). Put your own address there to receive them yourself.
+
 ### Why Zcash is essential (not decoration)
 - **Private tips and messages need a shielded memo.** On a transparent chain every tip would publish who supports whom, and a "private message" would be readable by anyone. With Zcash the amount, the sender and the memo are encrypted: only the author's wallet sees them, and this server never touches them.
 - **A verified badge needs proof of a wallet, not an email.** ZcashMe proves control of a unified address with a shielded payment and a one-time code in an encrypted memo. No password, no phone number.

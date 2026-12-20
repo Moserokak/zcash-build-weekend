@@ -132,6 +132,13 @@
     <p id="tip-warning" class="warning" hidden data-i18n="tip.warning">This address was typed by the author and is not verified.</p>
     <p id="tip-zm" class="zm-note" hidden></p>
     <div id="tip-zm-links" class="zm-links" hidden></div>
+    <div id="msg-box" class="msg-box" hidden>
+      <label><span data-i18n="msg.label">Your message (only the author's wallet can read it)</span>
+        <textarea id="msg-text" rows="4" maxlength="500"></textarea></label>
+      <label><span data-i18n="msg.replyTo">Your shielded address for a reply (optional)</span>
+        <input id="msg-reply" placeholder="u1… / utest1…" autocomplete="off" spellcheck="false"></label>
+      <p class="small muted"><span id="msg-bytes"></span> <span id="msg-error" class="error"></span></p>
+    </div>
     <div class="tip-amount-row">
       <label><span id="tip-amount-label">Amount (ZEC)</span> <input id="tip-amount" type="number" min="0.0001" step="0.0001" value="0.01"></label>
       <div class="cur-pick" role="group" aria-label="Currency">
@@ -140,9 +147,10 @@
       </div>
     </div>
     <p id="tip-conv" class="tip-conv small" hidden></p>
+    <p id="tip-check" class="addr-check small"></p>
     <div id="tip-qr" class="qr"></div>
     <textarea id="tip-uri" readonly rows="3"></textarea>
-    <p class="muted small" data-i18n="tip.help">Scan with a Zcash wallet (Zashi/Zodl, Zingo, Zkool…). The payment and memo are shielded: only the author can see who paid or what the memo says. This site never touches your funds.</p>
+    <p id="tip-help" class="muted small">Scan with a Zcash wallet (Zashi/Zodl, Zingo, Zkool…). The payment and memo are shielded: only the author can see who paid or what the memo says. This site never touches your funds.</p>
     <div class="row">
       <a id="tip-open" class="button" href="#" data-i18n="tip.open">Open in wallet</a>
       <button value="close" class="ghost" data-i18n="tip.close">Close</button>
@@ -198,6 +206,7 @@
     <div class="translation" hidden></div>
     <div class="post-actions">
       <button class="tip-btn ghost" hidden>Tip</button>
+      <button class="msg-btn ghost" hidden>Message privately</button>
       <button class="translate-btn ghost" hidden>Translate</button>
       <button class="seal-btn ghost" hidden>Seal on Zcash</button>
       <button class="reply-btn ghost" aria-expanded="false">Reply</button>

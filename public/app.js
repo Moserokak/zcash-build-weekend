@@ -368,6 +368,10 @@
     if (p.tipAddress) {
       tipBtn.hidden = false;
       tipBtn.onclick = () => openTip(p);
+      const msgBtn = li.querySelector('.msg-btn');
+      msgBtn.textContent = t('post.msg');
+      msgBtn.hidden = false;
+      msgBtn.onclick = () => openTip(p, 'msg');
     }
     const rep = li.querySelector('.report-btn');
     rep.textContent = t('post.report');
@@ -499,16 +503,26 @@
   }
 
   // ---------- tips (ZIP-321)
-  let tipPost = null;
+  // Mode 'msg' is the same ZIP-321 request with the reader's own words in the memo: a private message that
+  // travels inside the shielded transaction. It is built here in the browser and never sent to our server.
+  let tipPost = null; let tipMode = 'tip';
   function renderTipTitle() {
-    if (tipPost) $('tip-title').textContent = t('tip.title', { name: tipPost.displayName || tipPost.username || t('tip.theAuthor') });
+    if (!tipPost) return;
+    const name = tipPost.displayName || tipPost.username || t('tip.theAuthor');
+    $('tip-title').textContent = t(tipMode === 'msg' ? 'msg.title' : 'tip.title', { name });
+    $('tip-help').textContent = t(tipMode === 'msg' ? 'msg.help' : 'tip.help');
+    $('msg-box').hidden = tipMode !== 'msg';
   }
 
-  function openTip(p) {
-    tipPost = p;
+  function openTip(p, mode = 'tip') {
+    tipPost = p; tipMode = mode;
     renderTipTitle();
     renderTipNotes(p);
-    setTipCurrency(tipCur, true);
+    if (mode === 'msg') {
+      $('msg-text').value = ''; $('msg-reply').value = '';
+      setTipCurrency('zec', true);
+      $('tip-amount').value = '0.0001';
+    } else setTipCurrency('kzt', true);
     updateTip();
     $('tip-dialog').showModal();
     loadRate();
@@ -595,12 +609,23 @@
     } else if (tipCur === 'zec' && rateLoading === null) {
       conv.hidden = true;
     }
+    renderAddrCheck(tipPost.tipAddress);
+    $('msg-error').textContent = '';
     try {
-      // The memo stays in English on purpose: it is read by the author's wallet, not by this page.
+      // The tip memo stays in English on purpose: it is read by the author's wallet, not by this page.
+      let memo = `Tip for Campus Board post #${tipPost.id}`;
+      if (tipMode === 'msg') {
+        memo = buildMessageMemo(tipPost.id, $('msg-text').value, $('msg-reply').value);
+        const bytes = new TextEncoder().encode(memo).length;
+        $('msg-bytes').textContent = t('msg.bytes', { n: bytes });
+        $('msg-bytes').classList.toggle('error', bytes > 512);
+        if (!$('msg-text').value.trim()) throw new Error(t('msg.empty'));
+        if (bytes > 512) throw new Error(t('msg.tooLong'));
+      }
       const uri = Z.buildPaymentUri({
         address: tipPost.tipAddress,
         amount: tipZecAmount() || '',
-        memo: `Tip for Campus Board post #${tipPost.id}`,
+        memo,
       });
       $('tip-uri').value = uri;
       $('tip-open').href = uri;
@@ -618,8 +643,36 @@
         el.textContent = t('tip.qrFailed');
       }
     } catch (e) {
-      $('tip-uri').value = e.message;
+      $('tip-uri').value = '';
+      $('tip-open').removeAttribute('href');
+      $('tip-qr').textContent = '';
+      if (tipMode === 'msg') $('msg-error').textContent = e.message;
+      else $('tip-uri').value = e.message;
     }
+  }
+
+  // The memo the author's wallet will show. The trailer says where it came from; the reply address is optional
+  // and goes in only when it looks like a shielded address, so a typo is caught before the money is spent.
+  function buildMessageMemo(postId, text, replyTo) {
+    const lines = [text.trim(), '', `— via Campus Board, post #${postId}`];
+    const r = replyTo.trim();
+    if (r) {
+      if (!/^(u1|utest1|zs1|ztestsapling1)[0-9a-z]{20,}$/.test(r)) throw new Error(t('msg.badReply'));
+      lines.push('Reply-to: ' + r);
+    }
+    return lines.join('\n');
+  }
+
+  // Address-substitution check: clipboard malware swaps a copied address for its own, so the reader
+  // compares the first and last characters with what their wallet shows before sending.
+  function renderAddrCheck(addr) {
+    const el = $('tip-check');
+    el.textContent = '';
+    if (!addr) return;
+    const b = (s) => { const x = document.createElement('b'); x.textContent = s; return x; };
+    const [pre, rest] = t('tip.check').split('{start}');
+    const [mid, end] = rest.split('{end}');
+    el.append(pre, b(addr.slice(0, 10)), mid, b(addr.slice(-8)), end);
   }
 
   // ---------- sealed answers
@@ -899,6 +952,8 @@
     $('key-import').addEventListener('change', (e) => { if (e.target.files[0]) importKey(e.target.files[0]); e.target.value = ''; });
     $('refresh').addEventListener('click', () => loadFeed());
     $('tip-amount').addEventListener('input', updateTip);
+    $('msg-text').addEventListener('input', updateTip);
+    $('msg-reply').addEventListener('input', updateTip);
     $('seal-try').addEventListener('input', checkSealText);
     document.querySelectorAll('.cur').forEach((b) => b.addEventListener('click', () => setTipCurrency(b.dataset.cur)));
     $('seal-save').addEventListener('click', saveSeal);

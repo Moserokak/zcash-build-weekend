@@ -73,7 +73,7 @@ let app, base;
 before(async () => {
   await startMock();
   const port = 0;
-  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '50', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google', ZCASHME_DIRECTORY_URL: mockUrl, SEAL_ADDRESS: UA, RATE_URL: mockUrl + '/rate' });
+  const cfg = loadConfig({ DB_PATH: ':memory:', ZCASHME_ISSUER: mockUrl, ZCASHME_CLIENT_ID: 'test-client', ADMIN_TOKEN: 'admin-secret', DEMO_LOGIN: '1', POST_LIMIT: '80', REPORT_THRESHOLD: '2', GOOGLE_TRANSLATE_API_KEY: 'test-key', GOOGLE_TRANSLATE_URL: mockUrl + '/google', ZCASHME_DIRECTORY_URL: mockUrl, SEAL_ADDRESS: UA, RATE_URL: mockUrl + '/rate' });
   app = createApp(cfg);
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}`;
@@ -485,4 +485,33 @@ test('protected pseudonyms: the first signed post binds the name to a browser ke
   // Anonymous posts never get a fingerprint, even if a key is sent.
   const r4 = await post({ body: 'Anon', identity: 'anonymous', pseudonymKey: signed(owner, { pseudonym: 'x', body: 'Anon' }) });
   assert.equal(r4.json.post.keyFp, null);
+});
+
+test('privacy: the database has no column for personal data and stores no IP, user agent or forwarded address', async () => {
+  // Schema: no table may grow a column for network or contact data. A new column with such a name fails here.
+  const forbidden = /(^|_)(ip|ips|ip_?addr(ess)?|remote|email|e_?mail|phone|tel|user_?agent|ua|device|geo|lat|lon|lng|location|city|country|cookie)($|_)/i;
+  const tables = app.db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name);
+  assert.ok(tables.includes('posts') && tables.includes('reports') && tables.includes('pseudonym_keys'));
+  for (const table of tables) {
+    for (const col of app.db.raw.prepare(`PRAGMA table_info(${table})`).all())
+      assert.doesNotMatch(col.name, forbidden, `${table}.${col.name} looks like personal data`);
+  }
+  // Data: post, reply and report with tell-tale headers, then search every stored value for them.
+  const c = client();
+  const marks = { 'user-agent': 'TellTaleBrowser/9.9', 'x-forwarded-for': '203.0.113.77', 'x-real-ip': '198.51.100.5' };
+  const p = await c('/api/posts', { method: 'POST', headers: marks, body: { body: 'Privacy probe post', identity: 'anonymous' } });
+  assert.equal(p.status, 201);
+  const r = await c('/api/posts', { method: 'POST', headers: marks, body: { body: 'Privacy probe reply', identity: 'pseudonym', pseudonym: 'probe_fox', parentId: p.json.post.id } });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  const rep = await c(`/api/posts/${p.json.post.id}/report`, { method: 'POST', headers: marks, body: {} });
+  assert.equal(rep.status, 200, JSON.stringify(rep.json));
+  const needles = ['TellTaleBrowser', '203.0.113.77', '198.51.100.5', '127.0.0.1', '::1', '::ffff:'];
+  for (const table of tables) {
+    for (const row of app.db.raw.prepare(`SELECT * FROM ${table}`).all()) {
+      for (const [col, v] of Object.entries(row)) {
+        if (typeof v !== 'string') continue;
+        for (const n of needles) assert.ok(!v.includes(n), `${table}.${col} contains "${n}"`);
+      }
+    }
+  }
 });
